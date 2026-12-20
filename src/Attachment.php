@@ -107,7 +107,7 @@ final class Attachment {
 
 		$title = '' !== trim( (string) $post->post_title ) ? wp_specialchars_decode( $post->post_title, ENT_QUOTES ) : wp_basename( $url );
 
-		return new self( $id, $url, $title, self::bytes_of( $id ), $host, self::is_home_site( $url ) );
+		return new self( $id, $url, $title, self::bytes_of( $id ), $host, self::is_same_site_url( $url ) );
 	}
 
 	/**
@@ -204,11 +204,13 @@ final class Attachment {
 	}
 
 	/**
-	 * Same site (SPEC §8): the same host (case-insensitive) and the same port, where a missing port is the scheme's default.
+	 * Same site (SPEC §8): the URL has home_url()'s host (case-insensitive) and port, where a missing port is the scheme's default.
 	 *
-	 * @param string $url The file URL.
+	 * Shared with Status, so the status lines and the viewer use one rule.
+	 *
+	 * @param string $url A URL.
 	 */
-	private static function is_home_site( string $url ): bool {
+	public static function is_same_site_url( string $url ): bool {
 		$home = home_url();
 
 		return strtolower( self::host_of( $url ) ) === strtolower( self::host_of( $home ) )

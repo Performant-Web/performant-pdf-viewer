@@ -196,6 +196,18 @@ class AttachmentTest extends WP_UnitTestCase {
 		$this->assertSame( $id, $received );
 	}
 
+	public function test_is_same_site_url_ignores_host_case() {
+		$this->assertTrue( Attachment::is_same_site_url( 'http://EXAMPLE.org/wp-content/uploads' ) );
+	}
+
+	public function test_is_same_site_url_rejects_another_port() {
+		$this->assertFalse( Attachment::is_same_site_url( 'http://example.org:8080/wp-content/uploads' ) );
+	}
+
+	public function test_is_same_site_url_rejects_www_against_the_bare_domain() {
+		$this->assertFalse( Attachment::is_same_site_url( 'http://www.example.org/wp-content/uploads' ) );
+	}
+
 	public function test_resolve_makes_at_most_two_queries_and_no_writes() {
 		$id = $this->pdf();
 		wp_cache_flush();
