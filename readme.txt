@@ -13,7 +13,26 @@ Show a PDF on a page, with search, working links, download and full screen. Work
 
 Performant PDF Viewer is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= How do I use the shortcode? =
+
+Copy a PDF's shortcode from its details in the Media Library, or type `[performant_pdf_viewer id="123"]` with the attachment ID. The shortcode takes the same settings as the block:
+
+* `id`: the PDF's attachment ID (required).
+* `layout`: `scroll` (continuous) or `page` (one page at a time).
+* `height`: from `200px` to `3000px`, or from `20vh` to `100vh`.
+* `page`: the start page, 1 or more.
+* `download` and `print`: `yes` or `no`.
+
+A setting you leave out, or give a value that isn't allowed, uses the site default. Any other attribute is ignored.
+
+= What happens to the shortcode when the plugin is deactivated? =
+
+When the plugin is deactivated, a page with the shortcode shows the shortcode's text, as WordPress does for any shortcode whose plugin is off. The block keeps a working link instead, so we recommend the block.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
