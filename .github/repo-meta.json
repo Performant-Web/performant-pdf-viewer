@@ -1,0 +1,13 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Show a PDF on a page, with search, working links, download and full screen. Works on phones; nothing loads from other sites.",
+	"homepage": "https://performantweb.com/plugins/pdf-viewer",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"pdf",
+		"pdf-viewer",
+		"embed-pdf",
+		"pdf-block"
+	]
+}
