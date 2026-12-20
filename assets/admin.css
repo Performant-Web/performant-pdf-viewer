@@ -1,0 +1,4 @@
+.perfpdf-status { background: #fff; border: 1px solid #c3c4c7; border-left-width: 4px; padding: 1px 12px; margin: 15px 0; max-width: 800px; }
+.perfpdf-status--red { border-left-color: #d63638; }
+.perfpdf-status--amber { border-left-color: #dba617; }
+.perfpdf-status--green { border-left-color: #00a32a; }
