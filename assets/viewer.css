@@ -1,0 +1,76 @@
+/* Viewer stage, placeholder, plain link and states (SPEC F3, F4, §9). Scoped to .perfpdf, no !important. */
+.perfpdf {
+	--perfpdf-height: 80vh;
+	--perfpdf-toolbar-bg: Canvas;
+	--perfpdf-toolbar-fg: CanvasText;
+	--perfpdf-focus: currentColor;
+
+	box-sizing: border-box;
+	/* No max-width here: it would override the theme's content-size cap and widen the figure past its column. */
+	width: 100%;
+}
+
+.perfpdf *,
+.perfpdf *::before,
+.perfpdf *::after {
+	box-sizing: inherit;
+}
+
+/* With scripts off the visitor sees the plain link alone. */
+.perfpdf__stage {
+	display: none;
+}
+
+@media (scripting: enabled) {
+	.perfpdf__stage {
+		display: block;
+		height: var(--perfpdf-height, 80vh);
+	}
+}
+
+.perfpdf--js .perfpdf__stage {
+	display: block;
+	height: var(--perfpdf-height, 80vh);
+}
+
+.perfpdf__stage {
+	position: relative;
+	overflow: hidden;
+}
+
+.perfpdf__placeholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	margin: 0;
+	padding-inline: 1em;
+	text-align: center;
+	font: inherit;
+	color: inherit;
+}
+
+/* From loading on, the loader's own message replaces the placeholder. */
+.perfpdf:not([data-perfpdf-state="waiting"]) .perfpdf__placeholder {
+	display: none;
+}
+
+/* States 7 to 9: the stage gives up its height and shrinks to the message. */
+.perfpdf[data-perfpdf-state="error-password"] .perfpdf__stage,
+.perfpdf[data-perfpdf-state="error-library"] .perfpdf__stage,
+.perfpdf[data-perfpdf-state="error-load"] .perfpdf__stage {
+	height: auto;
+}
+
+.perfpdf__link {
+	margin-block: 0.5em 0;
+}
+
+.perfpdf-note {
+	margin-inline: 0;
+	padding: 0.5em 1em;
+	border: 1px solid currentColor;
+	color: inherit;
+	background: transparent;
+}
