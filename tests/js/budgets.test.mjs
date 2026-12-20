@@ -11,3 +11,8 @@ test( 'viewer.css is 4 KB or less gzipped', () => {
 	const size = gzipped( '../../assets/viewer.css' );
 	assert.ok( size <= 4096, `viewer.css is ${ size } bytes gzipped` );
 } );
+
+test( 'loader.js is 2 KB or less gzipped', () => {
+	const size = gzipped( '../../assets/loader.js' );
+	assert.ok( size <= 2048, `loader.js is ${ size } bytes gzipped` );
+} );
