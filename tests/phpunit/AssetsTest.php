@@ -119,6 +119,29 @@ class AssetsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '"pdfjs":{}', wp_json_encode( $data ) );
 	}
 
+	/**
+	 * A manifest whose first_loaded lacks a key gives both objects empty, not a half-filled folders.
+	 *
+	 * @dataProvider partial_manifests
+	 *
+	 * @param string $file Fixture file name.
+	 */
+	public function test_partial_manifest_gives_empty_pdfjs_and_folders( $file ) {
+		Assets::use_manifest( __DIR__ . '/fixtures/' . $file );
+		$data = Assets::module_data();
+		$this->assertSame( array(), (array) $data['pdfjs'] );
+		$this->assertSame( array(), (array) $data['folders'] );
+		$this->assertStringContainsString( '"pdfjs":{}', wp_json_encode( $data ) );
+		$this->assertStringContainsString( '"folders":{}', wp_json_encode( $data ) );
+	}
+
+	public function partial_manifests() {
+		return array(
+			'first_loaded lacks worker'    => array( 'manifest-no-worker.json' ),
+			'folders lacks standard_fonts' => array( 'manifest-no-standard-fonts.json' ),
+		);
+	}
+
 	public function test_labels_filter_and_fallback() {
 		add_filter(
 			'perfpdf_labels',
