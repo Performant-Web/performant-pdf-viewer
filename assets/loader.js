@@ -3,17 +3,31 @@
 
 // One place for what the browser must have; the PDF.js bundling issue adds the pinned release's needs here (§15.1).
 export const FEATURE_CHECKS = [
-	{ name: 'IntersectionObserver', test: ( win ) => 'IntersectionObserver' in win },
+	{
+		name: 'IntersectionObserver',
+		test: ( win ) => 'IntersectionObserver' in win,
+	},
 	{ name: 'Worker', test: ( win ) => typeof win.Worker === 'function' },
-	{ name: 'Promise.withResolvers', test: ( win ) => typeof win.Promise?.withResolvers === 'function' },
-	{ name: 'structuredClone', test: ( win ) => typeof win.structuredClone === 'function' },
+	{
+		name: 'Promise.withResolvers',
+		test: ( win ) => typeof win.Promise?.withResolvers === 'function',
+	},
+	{
+		name: 'structuredClone',
+		test: ( win ) => typeof win.structuredClone === 'function',
+	},
 ];
 
 function readData( document ) {
 	try {
-		const data = JSON.parse( document.getElementById( 'wp-script-module-data-perfpdf-loader' ).textContent );
-		return data && data.base && data.modules && data.modules.viewer ? data : null;
-	} catch ( e ) {
+		const data = JSON.parse(
+			document.getElementById( 'wp-script-module-data-perfpdf-loader' )
+				.textContent
+		);
+		return data && data.base && data.modules && data.modules.viewer
+			? data
+			: null;
+	} catch {
 		return null;
 	}
 }
@@ -39,14 +53,22 @@ export function start( {
 	importer = ( url ) => import( url ),
 	win = globalThis,
 } = {} ) {
-	const figures = Array.from( document.querySelectorAll( 'figure.perfpdf[data-perfpdf-state="waiting"]' ) );
+	const figures = Array.from(
+		document.querySelectorAll(
+			'figure.perfpdf[data-perfpdf-state="waiting"]'
+		)
+	);
 	if ( ! figures.length ) {
 		return;
 	}
 	const data = readData( document );
 	const fail = ( figure ) => {
 		figure.setAttribute( 'data-perfpdf-state', 'error-library' );
-		say( document, figure, data && data.labels && data.labels.errorLibrary );
+		say(
+			document,
+			figure,
+			data && data.labels && data.labels.errorLibrary
+		);
 	};
 
 	figures.forEach( ( figure ) => figure.classList.add( 'perfpdf--js' ) );
@@ -61,26 +83,31 @@ export function start( {
 		return library;
 	};
 	const stages = new Map();
-	const observer = new IntersectionObserver( ( entries ) => {
-		entries.filter( ( entry ) => entry.isIntersecting ).forEach( ( entry ) => {
-			const figure = stages.get( entry.target );
-			if ( ! figure ) {
-				return;
-			}
-			stages.delete( entry.target );
-			observer.unobserve( entry.target );
-			figure.setAttribute( 'data-perfpdf-state', 'loading' );
-			say( document, figure, data.labels && data.labels.loading );
-			load()
-				.then( ( mod ) => {
-					if ( typeof mod.open !== 'function' ) {
-						throw new Error( 'no open' );
+	const observer = new IntersectionObserver(
+		( entries ) => {
+			entries
+				.filter( ( entry ) => entry.isIntersecting )
+				.forEach( ( entry ) => {
+					const figure = stages.get( entry.target );
+					if ( ! figure ) {
+						return;
 					}
-					return mod.open( figure, data );
-				} )
-				.catch( () => fail( figure ) );
-		} );
-	}, { rootMargin: '600px 0px' } );
+					stages.delete( entry.target );
+					observer.unobserve( entry.target );
+					figure.setAttribute( 'data-perfpdf-state', 'loading' );
+					say( document, figure, data.labels && data.labels.loading );
+					load()
+						.then( ( mod ) => {
+							if ( typeof mod.open !== 'function' ) {
+								throw new Error( 'no open' );
+							}
+							return mod.open( figure, data );
+						} )
+						.catch( () => fail( figure ) );
+				} );
+		},
+		{ rootMargin: '600px 0px' }
+	);
 
 	figures.forEach( ( figure ) => {
 		const stage = figure.querySelector( '.perfpdf__stage' );
