@@ -36,3 +36,4 @@ When the plugin is deactivated, a page with the shortcode shows the shortcode's 
 = 0.1.0 =
 * In development.
 * Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
+* A read-only Shortcode field in a PDF's attachment details in the Media Library, to copy from.

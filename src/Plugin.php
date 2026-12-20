@@ -32,6 +32,7 @@ final class Plugin {
 		Assets::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		add_action( 'init', array( Block::class, 'register' ) );
+		add_filter( 'attachment_fields_to_edit', array( Admin\MediaField::class, 'add' ), 10, 2 );
 
 		/**
 		 * Fires once the plugin has booted.
