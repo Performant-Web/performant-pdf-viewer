@@ -89,42 +89,7 @@ final class Assets {
 	 */
 	public static function module_data( $data = array() ): array {
 		unset( $data );
-		$manifest = self::manifest();
-		$ver      = isset( $manifest['version'] ) && is_string( $manifest['version'] ) ? $manifest['version'] : '';
-		$pdfjs    = array();
-		$folders  = array();
-		$first    = $manifest['first_loaded'] ?? null;
-		$dirs     = $manifest['folders'] ?? null;
-
-		if ( '' !== $ver && is_array( $first ) && is_array( $dirs ) ) {
-			$map = array(
-				'library'    => 'library',
-				'worker'     => 'worker',
-				'viewer'     => 'viewer',
-				'viewer_css' => 'viewerCss',
-			);
-			foreach ( $map as $from => $to ) {
-				if ( empty( $first[ $from ] ) || ! is_string( $first[ $from ] ) ) {
-					$pdfjs = array();
-					break;
-				}
-				$pdfjs[ $to ] = 'vendor/pdfjs/' . $first[ $from ] . '?ver=' . rawurlencode( $ver );
-			}
-			$folder_map = array(
-				'cmaps'          => 'cmaps',
-				'standard_fonts' => 'standardFonts',
-				'wasm'           => 'wasm',
-			);
-			foreach ( $folder_map as $from => $to ) {
-				if ( ! empty( $dirs[ $from ] ) && is_string( $dirs[ $from ] ) ) {
-					$folders[ $to ] = 'vendor/pdfjs/' . $dirs[ $from ];
-				} elseif ( 'wasm' !== $from ) {
-					$folders = array();
-					$pdfjs   = array();
-					break;
-				}
-			}
-		}
+		list( $pdfjs, $folders ) = self::paths( self::manifest() );
 
 		return array(
 			'base'    => plugins_url( 'assets/', PERFPDF_FILE ),
@@ -133,6 +98,64 @@ final class Assets {
 			'folders' => (object) $folders,
 			'labels'  => self::labels(),
 		);
+	}
+
+	/**
+	 * The `pdfjs` and `folders` maps, built together: a manifest that lacks any needed key gives both empty (SPEC F4).
+	 *
+	 * @param array<string,mixed> $manifest The decoded manifest.
+	 * @return array{0: array<string,string>, 1: array<string,string>} The `pdfjs` map and the `folders` map.
+	 */
+	private static function paths( array $manifest ): array {
+		$none  = array( array(), array() );
+		$ver   = isset( $manifest['version'] ) && is_string( $manifest['version'] ) ? $manifest['version'] : '';
+		$first = $manifest['first_loaded'] ?? null;
+		$dirs  = $manifest['folders'] ?? null;
+		if ( '' === $ver || ! is_array( $first ) || ! is_array( $dirs ) ) {
+			return $none;
+		}
+
+		$pdfjs = array();
+		foreach (
+			array(
+				'library'    => 'library',
+				'worker'     => 'worker',
+				'viewer'     => 'viewer',
+				'viewer_css' => 'viewerCss',
+			) as $from => $to
+		) {
+			if ( ! self::is_name( $first, $from ) ) {
+				return $none;
+			}
+			$pdfjs[ $to ] = 'vendor/pdfjs/' . $first[ $from ] . '?ver=' . rawurlencode( $ver );
+		}
+
+		$folders = array();
+		foreach (
+			array(
+				'cmaps'          => 'cmaps',
+				'standard_fonts' => 'standardFonts',
+				'wasm'           => 'wasm',
+			) as $from => $to
+		) {
+			if ( self::is_name( $dirs, $from ) ) {
+				$folders[ $to ] = 'vendor/pdfjs/' . $dirs[ $from ];
+			} elseif ( 'wasm' !== $from ) {
+				return $none;
+			}
+		}
+
+		return array( $pdfjs, $folders );
+	}
+
+	/**
+	 * Whether a manifest section has a non-empty string at the key. `wasm` is optional; the others are required.
+	 *
+	 * @param array<string,mixed> $section The section (`first_loaded` or `folders`).
+	 * @param string              $key     The key.
+	 */
+	private static function is_name( array $section, string $key ): bool {
+		return ! empty( $section[ $key ] ) && is_string( $section[ $key ] );
 	}
 
 	/**
@@ -153,12 +176,7 @@ final class Assets {
 		);
 
 		/**
-		 * Filters the visitor-facing labels.
-		 *
-		 * @param array $defaults Label key => text.
-		 */
-		/**
-		 * A filter may return anything.
+		 * Filters the visitor-facing labels (the defaults, as a label key => text array). A filter may return anything.
 		 *
 		 * @var mixed $filtered
 		 */
