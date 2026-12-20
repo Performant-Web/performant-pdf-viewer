@@ -1,0 +1,13 @@
+// Size budgets (SPEC §10): node --test 'tests/js/*.test.mjs'
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const gzipped = ( rel ) => gzipSync( readFileSync( fileURLToPath( new URL( rel, import.meta.url ) ) ) ).length;
+
+test( 'viewer.css is 4 KB or less gzipped', () => {
+	const size = gzipped( '../../assets/viewer.css' );
+	assert.ok( size <= 4096, `viewer.css is ${ size } bytes gzipped` );
+} );

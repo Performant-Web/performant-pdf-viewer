@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
@@ -8,7 +9,8 @@ import { testsCli } from './debug-log';
 // The PDF lab (SPEC §12): fixture files in the Media Library, a server-side uploads-host switch,
 // and browser-side switches and logs. Nothing here calls a live service (QUALITY §4).
 const FIXTURES = join( __dirname, '..', '..', 'fixtures', 'pdfs' );
-const OUT = join( FIXTURES, 'out' );
+// Generated into the temp directory: the repo's tree may be read-only where the specs run.
+const OUT = join( tmpdir(), 'perfpdf-lab-pdfs' );
 
 export type LabPdf = { id: number; url: string; title: string };
 const uploaded = new Map< string, Promise< LabPdf > >();
@@ -17,7 +19,7 @@ const uploaded = new Map< string, Promise< LabPdf > >();
 function ensureFixture( name: string ): string {
 	const file = join( OUT, name );
 	if ( ! existsSync( file ) ) {
-		execFileSync( process.execPath, [ join( FIXTURES, 'make.mjs' ), ...( name === 'big-100.pdf' ? [ '--big' ] : [] ) ], { stdio: 'ignore' } );
+		execFileSync( process.execPath, [ join( FIXTURES, 'make.mjs' ), '--out', OUT, ...( name === 'big-100.pdf' ? [ '--big' ] : [] ) ], { stdio: 'ignore' } );
 	}
 	return file;
 }
