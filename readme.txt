@@ -38,3 +38,4 @@ When the plugin is deactivated, a page with the shortcode shows the shortcode's 
 * Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
 * A read-only Shortcode field in a PDF's attachment details in the Media Library, to copy from.
 * Status checks behind the settings screen's header (viewer files complete, Media Library and plugin files served from this site), a Performant PDF Viewer section in Tools → Site Health → Info, and the Copy diagnostics text, which holds no file names, titles or addresses.
+* Settings → PDF Viewer: the status header, the defaults (layout, height, Download and Print buttons), a box to keep settings when the plugin is deleted, and the Copy diagnostics text.

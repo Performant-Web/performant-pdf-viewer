@@ -30,6 +30,7 @@ final class Plugin {
 
 		Lifecycle::register();
 		Assets::register();
+		Admin\Screen::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		add_action( 'init', array( Block::class, 'register' ) );
 		add_filter( 'attachment_fields_to_edit', array( Admin\MediaField::class, 'add' ), 10, 2 );
