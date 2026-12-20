@@ -1,0 +1,135 @@
+<?php
+/**
+ * Assets: registration, once-only enqueue, head check, module data, labels.
+ *
+ * @package Performant\PdfViewer
+ */
+
+namespace Performant\PdfViewer\Tests;
+
+use Performant\PdfViewer\Assets;
+use WP_UnitTestCase;
+
+/**
+ * Covers Assets.
+ */
+class AssetsTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		remove_action( 'wp_print_styles', 'print_emoji_styles' );
+		Assets::reset();
+		Assets::register_assets();
+		wp_dequeue_style( 'perfpdf-viewer' );
+		wp_dequeue_script_module( 'perfpdf-loader' );
+	}
+
+	public function tear_down() {
+		Assets::reset();
+		remove_all_filters( 'perfpdf_labels' );
+		wp_dequeue_style( 'perfpdf-viewer' );
+		wp_dequeue_script_module( 'perfpdf-loader' );
+		parent::tear_down();
+	}
+
+	public function test_registered_but_not_enqueued() {
+		$this->assertTrue( wp_style_is( 'perfpdf-viewer', 'registered' ) );
+		$this->assertFalse( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+		$this->go_to( get_permalink( self::factory()->post->create( array( 'post_content' => 'Plain' ) ) ) );
+		do_action( 'wp_enqueue_scripts' );  // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		ob_start();
+		wp_head();
+		wp_footer();
+		$this->assertStringNotContainsString( 'perfpdf', (string) ob_get_clean() );
+	}
+
+	public function test_enqueue_runs_once_and_carries_the_version() {
+		Assets::enqueue();
+		Assets::enqueue();
+		Assets::enqueue();
+		$this->assertTrue( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+		ob_start();
+		wp_print_styles();
+		$styles = (string) ob_get_clean();
+		$this->assertSame( 1, substr_count( $styles, 'perfpdf-viewer-css' ) );
+		$this->assertStringContainsString( 'ver=' . PERFPDF_VERSION, $styles );
+		ob_start();
+		wp_script_modules()->print_enqueued_script_modules();
+		$modules = (string) ob_get_clean();
+		$this->assertSame( 1, substr_count( $modules, 'perfpdf-loader-js-module' ) );
+		$this->assertStringContainsString( 'ver=' . PERFPDF_VERSION, $modules );
+	}
+
+	/**
+	 * The head check enqueues the stylesheet for a viewer.
+	 *
+	 * @dataProvider viewer_contents
+	 *
+	 * @param string $content Post content.
+	 */
+	public function test_head_check_enqueues_for_a_viewer( $content ) {
+		$id = self::factory()->post->create( array( 'post_content' => $content ) );
+		$this->go_to( get_permalink( $id ) );
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		Assets::maybe_enqueue_style();
+		$this->assertSame( $before, $wpdb->num_queries );
+		$this->assertTrue( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+	}
+
+	public function viewer_contents() {
+		return array(
+			'shortcode' => array( '[performant_pdf_viewer id="1"]' ),
+			'block'     => array( '<!-- wp:performant/pdf-viewer {"id":1} /-->' ),
+		);
+	}
+
+	public function test_head_check_skips_archives_and_plain_posts() {
+		self::factory()->post->create( array( 'post_content' => '[performant_pdf_viewer id="1"]' ) );
+		$this->go_to( home_url( '/' ) );
+		Assets::maybe_enqueue_style();
+		$this->assertFalse( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+		$this->go_to( get_permalink( self::factory()->post->create( array( 'post_content' => 'Nothing' ) ) ) );
+		Assets::maybe_enqueue_style();
+		$this->assertFalse( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+	}
+
+	public function test_module_data_from_the_manifest() {
+		Assets::use_manifest( __DIR__ . '/fixtures/manifest.json' );
+		$data = Assets::module_data();
+		$this->assertSame( plugins_url( 'assets/', PERFPDF_FILE ), $data['base'] );
+		$this->assertCount( 4, (array) $data['pdfjs'] );
+		foreach ( (array) $data['pdfjs'] as $path ) {
+			$this->assertStringEndsWith( '?ver=5.4.149', $path );
+		}
+		$folders = (array) $data['folders'];
+		$this->assertSame( 'vendor/pdfjs/cmaps/', $folders['cmaps'] );
+		$this->assertArrayHasKey( 'standardFonts', $folders );
+		$this->assertArrayNotHasKey( 'wasm', $folders );
+		$this->assertStringNotContainsString( '?', implode( '', $folders ) );
+		$this->assertSame( 'viewer.js?ver=' . PERFPDF_VERSION, $data['modules']['viewer'] );
+		$this->assertLessThan( 2048, strlen( wp_json_encode( $data ) ) );
+	}
+
+	public function test_missing_manifest_gives_empty_objects() {
+		Assets::use_manifest( __DIR__ . '/fixtures/none.json' );
+		$data = Assets::module_data();
+		$this->assertSame( array(), (array) $data['pdfjs'] );
+		$this->assertSame( array(), (array) $data['folders'] );
+		$this->assertStringContainsString( '"pdfjs":{}', wp_json_encode( $data ) );
+	}
+
+	public function test_labels_filter_and_fallback() {
+		add_filter(
+			'perfpdf_labels',
+			static function ( $labels ) {
+				$labels['errorLoad'] = 'Custom';
+				$labels['loading']   = array( 'bad' );
+				return $labels;
+			}
+		);
+		$labels = Assets::labels();
+		$this->assertSame( 'Custom', $labels['errorLoad'] );
+		$this->assertSame( 'Loading the PDF…', $labels['loading'] );
+	}
+}

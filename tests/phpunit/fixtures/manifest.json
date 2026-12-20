@@ -1,0 +1,15 @@
+{
+	"version": "5.4.149",
+	"build": "legacy",
+	"first_loaded": {
+		"library": "build/pdf.min.mjs",
+		"worker": "build/pdf.worker.min.mjs",
+		"viewer": "web/pdf_viewer.min.mjs",
+		"viewer_css": "web/pdf_viewer.css"
+	},
+	"folders": {
+		"cmaps": "cmaps/",
+		"standard_fonts": "standard_fonts/"
+	},
+	"files": []
+}
