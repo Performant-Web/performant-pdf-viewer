@@ -30,6 +30,7 @@ final class Plugin {
 
 		Lifecycle::register();
 		Assets::register();
+		add_action( 'init', array( Shortcode::class, 'register' ) );
 
 		/**
 		 * Fires once the plugin has booted.
