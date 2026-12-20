@@ -35,6 +35,28 @@ When the plugin is deactivated, a page with the shortcode shows the shortcode's 
 
 Yes: `wp performant-pdf status` prints the status lines (viewer files, Media Library and plugin hosts, PDF.js version, number of PDFs). Add `--format=json` for JSON. It exits 0 when no line is red (a warning is not red), 1 when the viewer's files are incomplete or changed, and 2 for an unknown format.
 
+= What does "The viewer's files are incomplete or changed" mean? =
+
+The status screen (Settings → PDF Viewer) shows this in red: "The viewer's files are incomplete or changed: {first file}. Delete the plugin and install it again from Plugins → Add New." A file of the PDF.js library that ships with the plugin is missing, or differs from the released file. This often follows an interrupted update, or a file edited on the server.
+
+To fix it, tick "Keep settings when the plugin is deleted" under Settings → PDF Viewer to keep your defaults. Then delete the plugin and install it again from Plugins → Add New. Your pages and PDFs are not touched.
+
+= Why do my PDFs show as plain links? =
+
+The status screen shows this in amber: "Your Media Library files are served from {host}, not from {site host}, so PDFs show as plain links. The viewer opens files from this site's own address only."
+
+The Media Library is served from another address: an offload or CDN plugin rewrites the addresses, or the site is reached as `www.` while its uploads use the bare domain. The viewer opens a PDF only from this site's own address, because a browser would otherwise contact another host with the visitor's address and the page they read. Visitors still get a working link to the file. To show PDFs in the viewer, serve the Media Library from this site's own address.
+
+= What does "This plugin's files are served from …" mean? =
+
+The status screen shows this in amber: "This plugin's files are served from {host}, not from {site host}. The viewer may not start, because browsers limit scripts from another host; PDFs then show as plain links."
+
+A CDN or a rewrite rule moves the plugin's own files to another address. To fix it, serve the plugin's files from this site's own address. Until then, visitors still get a working link to each PDF.
+
+= Can I stop visitors downloading a PDF? =
+
+No. To show a PDF, a visitor's browser receives the whole file, so a viewer can't stop anyone saving it. You can hide the Download and Print buttons; that hides the buttons and nothing more.
+
 == Changelog ==
 
 = 0.1.0 =

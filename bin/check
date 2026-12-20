@@ -372,8 +372,9 @@ check_debug_log() {
 # Node tests: the built-in runner over tests/js/ (the PDF lab's generator self-test now; the
 # viewer's JS tests later). No dependency: Node is in the dev image for Playwright.
 check_node_tests() {
-	local n
-	step node-tests node-tests.log "node --test 'tests/js/*.test.mjs'"
+	local n pot="/tmp/perfpdf-$$.pot"
+	# The .pot is generated per run, never committed, so it can't go stale; strings.test scans it.
+	step node-tests node-tests.log "runuser -u www-data -- wp i18n make-pot . $pot --exclude=assets/vendor,tests,node_modules,vendor --quiet && PERFPDF_POT=$pot node --test 'tests/js/*.test.mjs'; s=\$?; rm -f $pot; exit \$s"
 	n=$(grep -E '^# pass ' "$LOGS/node-tests.log" | awk '{print $3}' || true)
 	if [ "$STATUS" = 0 ]; then
 		report PASS "Node tests" "${n:-0} passed" "$SECS"
@@ -461,10 +462,11 @@ main() {
 			fi
 		fi
 
-		if grep -qE '^(tests/js/|tests/fixtures/|assets/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
+		# strings.test scans the .pot (from src/ and assets/) and readme.txt, so those trigger it too.
+		if grep -qE '^(tests/js/|tests/fixtures/|assets/|src/|readme\.txt$|performant-pdf-viewer\.php$)' <<<"$(printf '%s\n' "${changed[@]}")"; then
 			check_node_tests
 		else
-			skip "Node tests" "no file under tests/js/, tests/fixtures/ or assets/ changed"
+			skip "Node tests" "no file under tests/js/, tests/fixtures/, assets/, src/ or readme.txt changed"
 		fi
 
 		mapfile -t specs < <(printf '%s\n' "${changed[@]}" | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
