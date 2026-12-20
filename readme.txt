@@ -31,10 +31,15 @@ A setting you leave out, or give a value that isn't allowed, uses the site defau
 
 When the plugin is deactivated, a page with the shortcode shows the shortcode's text, as WordPress does for any shortcode whose plugin is off. The block keeps a working link instead, so we recommend the block.
 
+= Can I check the viewer from the command line? =
+
+Yes: `wp performant-pdf status` prints the status lines (viewer files, Media Library and plugin hosts, PDF.js version, number of PDFs). Add `--format=json` for JSON. It exits 0 when no line is red (a warning is not red), 1 when the viewer's files are incomplete or changed, and 2 for an unknown format.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* `wp performant-pdf status` for the shell: the status lines as a table or JSON, with exit codes 0, 1 and 2.
 * Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
 * A read-only Shortcode field in a PDF's attachment details in the Media Library, to copy from.
 * Status checks behind the settings screen's header (viewer files complete, Media Library and plugin files served from this site), a Performant PDF Viewer section in Tools → Site Health → Info, and the Copy diagnostics text, which holds no file names, titles or addresses.
