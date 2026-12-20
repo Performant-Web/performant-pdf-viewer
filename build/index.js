@@ -1,7 +1,6 @@
 ( function () {
 'use strict';
 const metadata = {
-	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "performant/pdf-viewer",
 	"title": "PDF Viewer",
