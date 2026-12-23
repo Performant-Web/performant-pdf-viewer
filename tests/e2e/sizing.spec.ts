@@ -33,12 +33,21 @@ test.describe( 'Sizing', () => {
 
 	test( 'default height is 80vh and height="600px" is 600 pixels', async ( { page, requestUtils } ) => {
 		await page.setViewportSize( { width: 1280, height: 800 } );
+		// viewer.js is not shipped yet, so its import fails and the stage gives up its height (SPEC F4 states 7 to 9).
+		// Hold the request so the stage keeps the reserved height while it is measured, however fast the loader runs.
+		let release!: () => void;
+		const held = new Promise< void >( ( resolve ) => ( release = resolve ) );
+		await page.route( ( url ) => url.href.includes( 'viewer.js' ), async ( route ) => {
+			await held;
+			await route.abort().catch( () => {} );
+		} );
 		await page.goto( await viewerPage( requestUtils ), { waitUntil: 'domcontentloaded' } );
 		const stage = page.locator( '.perfpdf__stage' );
 		expect( Math.abs( ( await stage.boundingBox() )!.height - 640 ) ).toBeLessThanOrEqual( 1 );
 
 		await page.goto( await viewerPage( requestUtils, 'height="600px"' ), { waitUntil: 'domcontentloaded' } );
 		expect( Math.abs( ( await page.locator( '.perfpdf__stage' ).boundingBox() )!.height - 600 ) ).toBeLessThanOrEqual( 1 );
+		release();
 	} );
 
 	test.describe( 'scripts off', () => {
