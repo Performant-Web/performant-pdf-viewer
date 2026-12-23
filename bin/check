@@ -409,6 +409,21 @@ check_baselines() {
 	if [ "$FAILED" = 0 ]; then check_e2e "${specs[@]}"; fi
 }
 
+# check_block_build: the committed build/ must equal a fresh wp-scripts build of
+# src/blocks/pdf-viewer (SPEC F1). Skipped when wp-scripts isn't in the image.
+check_block_build() {
+	if ! in_stack 'test -x node_modules/.bin/wp-scripts' >/dev/null 2>&1; then
+		skip "block-build" "wp-scripts isn't in this image yet"
+		return 0
+	fi
+	step block-build block-build.log "rm -rf /tmp/perfpdf-build && node_modules/.bin/wp-scripts build --webpack-src-dir=src/blocks/pdf-viewer --output-path=/tmp/perfpdf-build && diff -rq /tmp/perfpdf-build build"
+	if [ "$STATUS" = 0 ]; then
+		report PASS "block-build" "build/ matches the source" "$SECS"
+	else
+		report FAIL "block-build" "build/ differs: $(grep -m1 -E '^(Files|Only in)' "$LOGS/block-build.log" || tail -n1 "$LOGS/block-build.log")" "$SECS"
+	fi
+}
+
 # --- Run -------------------------------------------------------------------------
 
 main() {
@@ -430,6 +445,7 @@ main() {
 		check_eslint 'assets/*.js'
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
+		check_block_build
 		check_node_tests
 		check_budget
 		check_plugin_check
