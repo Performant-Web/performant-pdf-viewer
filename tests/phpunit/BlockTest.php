@@ -10,6 +10,7 @@ namespace Performant\PdfViewer\Tests;
 use Performant\PdfViewer\Assets;
 use Performant\PdfViewer\Block;
 use Performant\PdfViewer\Markup;
+use Performant\PdfViewer\ViewerSettings;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
 
@@ -154,5 +155,31 @@ class BlockTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( 'waiting', do_shortcode( '[performant_pdf_viewer id="' . $id . '"]' ) );
 		}
 		$this->assertStringContainsString( 'data-perfpdf-state="link-only"', $this->render( '{"id":' . $id . '}' ) );
+	}
+
+	public function test_registers_from_build_with_an_editor_script() {
+		$type = WP_Block_Type_Registry::get_instance()->get_registered( 'performant/pdf-viewer' );
+		$this->assertNotEmpty( $type->editor_script_handles );
+		$this->assertFileExists( PERFPDF_DIR . '/build/index.js' );
+		$this->assertFileExists( PERFPDF_DIR . '/build/block.json' );
+	}
+
+	public function test_inline_editor_data() {
+		$data = Block::editor_data();
+		$this->assertArrayHasKey( 'defaults', $data );
+		$this->assertSame( ViewerSettings::site_defaults(), $data['defaults'] );
+		$this->assertSame( wp_parse_url( home_url(), PHP_URL_HOST ), $data['siteHost'] );
+		$this->assertArrayHasKey( 'sitePort', $data );
+
+		$handle = WP_Block_Type_Registry::get_instance()->get_registered( 'performant/pdf-viewer' )->editor_script_handles[0];
+		$before = wp_scripts()->get_data( $handle, 'before' );
+		$this->assertStringContainsString( 'window.perfpdfEditor = ', implode( '', (array) $before ) );
+	}
+
+	public function test_nothing_enqueued_on_a_page_without_a_viewer() {
+		$this->go_to( '/' );
+		$this->assertFalse( wp_script_is( 'performant-pdf-viewer-editor-script', 'enqueued' ) );
+		$this->assertFalse( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'perfpdf-loader', 'enqueued' ) );
 	}
 }

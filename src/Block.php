@@ -16,9 +16,32 @@ final class Block {
 	 * Register the block type. Called on `init` by Plugin.
 	 */
 	public static function register(): void {
-		register_block_type(
-			PERFPDF_DIR . '/src/blocks/pdf-viewer',
+		$type = register_block_type(
+			PERFPDF_DIR . '/build',
 			array( 'render_callback' => array( self::class, 'render' ) )
+		);
+
+		if ( $type instanceof \WP_Block_Type && ! empty( $type->editor_script_handles ) ) {
+			$handle = $type->editor_script_handles[0];
+			wp_add_inline_script( $handle, 'window.perfpdfEditor = ' . wp_json_encode( self::editor_data() ) . ';', 'before' );
+			wp_set_script_translations( $handle, 'performant-pdf-viewer' );
+		}
+	}
+
+	/**
+	 * What the editor knows: the site defaults and this site's host and port (for the same-site note).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function editor_data(): array {
+		$parts = wp_parse_url( home_url() );
+		$host  = is_array( $parts ) && isset( $parts['host'] ) ? strtolower( $parts['host'] ) : '';
+		$port  = is_array( $parts ) && isset( $parts['port'] ) ? (string) $parts['port'] : '';
+
+		return array(
+			'defaults' => ViewerSettings::site_defaults(),
+			'siteHost' => $host,
+			'sitePort' => $port,
 		);
 	}
 

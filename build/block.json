@@ -1,0 +1,58 @@
+{
+  "apiVersion": 3,
+  "name": "performant/pdf-viewer",
+  "title": "PDF Viewer",
+  "category": "media",
+  "keywords": [
+    "pdf",
+    "document",
+    "embed"
+  ],
+  "textdomain": "performant-pdf-viewer",
+  "editorScript": "file:./index.js",
+  "attributes": {
+    "id": {
+      "type": "integer"
+    },
+    "layout": {
+      "type": "string",
+      "enum": [
+        "scroll",
+        "page"
+      ]
+    },
+    "height": {
+      "type": "string"
+    },
+    "page": {
+      "type": "integer"
+    },
+    "download": {
+      "type": "boolean"
+    },
+    "print": {
+      "type": "boolean"
+    },
+    "url": {
+      "type": "string",
+      "source": "attribute",
+      "selector": "a",
+      "attribute": "href"
+    },
+    "text": {
+      "type": "string",
+      "source": "html",
+      "selector": "a"
+    }
+  },
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "spacing": {
+      "margin": true
+    },
+    "html": false
+  }
+}
