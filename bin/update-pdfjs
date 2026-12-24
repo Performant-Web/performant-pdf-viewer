@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# bin/update-pdfjs: copy the pinned PDF.js release into assets/vendor/pdfjs/ (SPEC §9, dev only).
+#
+#   bin/update-pdfjs <version>   copy the release from node_modules/pdfjs-dist/ and write manifest.json;
+#                                <version> must be the exact version pinned in package.json
+#   bin/update-pdfjs --check     the vendor-sync check: regenerate into a temporary folder and compare with
+#                                the committed folder. Exit 0 equal, 1 different (prints the first differing
+#                                path), 2 pdfjs-dist missing from node_modules
+#   bin/update-pdfjs --verify    no package needed: every file in manifest.json has its size and SHA-256,
+#                                and no file is missing or extra. Exit 0 or 1
+#
+# PDFJS_DIST=/path overrides the package folder (default node_modules/pdfjs-dist).
+# The legacy build is shipped (SPEC §15.1): its first-loaded files and the shared folders. No source maps.
+set -euo pipefail
+export LC_ALL=C
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+SRC="${PDFJS_DIST:-node_modules/pdfjs-dist}"
+DEST=assets/vendor/pdfjs
+BUILD=legacy
+LIBRARY=$BUILD/build/pdf.min.mjs
+WORKER=$BUILD/build/pdf.worker.min.mjs
+VIEWER=$BUILD/web/pdf_viewer.mjs
+VIEWER_CSS=$BUILD/web/pdf_viewer.css
+
+die() {
+	echo "bin/update-pdfjs: $*" >&2
+	exit "${2:-2}"
+}
+
+pinned() {
+	sed -n 's/^[[:space:]]*"pdfjs-dist": *"\([^"]*\)".*/\1/p' package.json
+}
+
+# copy_release OUT: the files into OUT, then OUT/manifest.json.
+copy_release() {
+	local out=$1 version f gz=0 first=1 rel
+	[ -f "$SRC/package.json" ] || die "pdfjs-dist isn't in node_modules (npm install pdfjs-dist@$(pinned))"
+	version="$(sed -n 's/^[[:space:]]*"version": *"\([^"]*\)".*/\1/p' "$SRC/package.json" | head -n1)"
+	[ "$version" = "$(pinned)" ] || die "the package is $version, package.json pins $(pinned)" 1
+	mkdir -p "$out"
+	for rel in "$LIBRARY" "$WORKER" "$VIEWER" "$VIEWER_CSS" LICENSE; do
+		mkdir -p "$out/$(dirname "$rel")"
+		cp "$SRC/$rel" "$out/$rel"
+	done
+	for rel in cmaps standard_fonts wasm; do
+		[ -d "$SRC/$rel" ] && cp -r "$SRC/$rel" "$out/$rel"
+	done
+	for rel in "$LIBRARY" "$WORKER" "$VIEWER" "$VIEWER_CSS"; do
+		gz=$((gz + $(gzip -9n <"$out/$rel" | wc -c)))
+	done
+	{
+		printf '{\n\t"version": "%s",\n\t"build": "%s",\n' "$version" "$BUILD"
+		printf '\t"first_loaded": {\n\t\t"library": "%s",\n\t\t"worker": "%s",\n\t\t"viewer": "%s",\n\t\t"viewer_css": "%s"\n\t},\n' \
+			"$LIBRARY" "$WORKER" "$VIEWER" "$VIEWER_CSS"
+		printf '\t"folders": {\n\t\t"cmaps": "cmaps"%s\n' "$([ -d "$out/standard_fonts" ] && echo ,)"
+		printf '\t\t"standard_fonts": "standard_fonts"%s\n' "$([ -d "$out/wasm" ] && echo ,)"
+		[ -d "$out/wasm" ] && printf '\t\t"wasm": "wasm"\n'
+		printf '\t},\n\t"gzip_first_loaded": %s,\n\t"files": [\n' "$gz"
+		while IFS= read -r f; do
+			[ "$first" = 1 ] || printf ',\n'
+			first=0
+			printf '\t\t{\n\t\t\t"path": "%s",\n\t\t\t"size": %s,\n\t\t\t"sha256": "%s"\n\t\t}' \
+				"$f" "$(stat -c %s "$out/$f")" "$(sha256sum "$out/$f" | cut -d' ' -f1)"
+		done < <(cd "$out" && find . -type f ! -name manifest.json | sed 's#^\./##' | sort)
+		printf '\n\t]\n}\n'
+	} >"$out/manifest.json"
+}
+
+verify() {
+	local manifest=$DEST/manifest.json path size sha listed
+	[ -f "$manifest" ] || die "$manifest is missing" 1
+	listed="$(mktemp)"
+	trap 'rm -f "$listed"' RETURN
+	while IFS=$'\t' read -r path size sha; do
+		echo "$path" >>"$listed"
+		[ -f "$DEST/$path" ] || die "missing: $path" 1
+		[ "$(stat -c %s "$DEST/$path")" = "$size" ] || die "different size: $path" 1
+		[ "$(sha256sum "$DEST/$path" | cut -d' ' -f1)" = "$sha" ] || die "different SHA-256: $path" 1
+	done < <(awk -F'"' '/"path":/ { p = $4 } /"size":/ { s = $3; gsub(/[^0-9]/, "", s) } /"sha256":/ { print p "\t" s "\t" $4 }' "$manifest")
+	[ -s "$listed" ] || die "$manifest lists no files" 1
+	while IFS= read -r path; do
+		grep -qxF "$path" "$listed" || die "not in the manifest: $path" 1
+	done < <(cd "$DEST" && find . -type f ! -name manifest.json | sed 's#^\./##' | sort)
+	echo "vendor-sync: $(wc -l <"$listed") files match the manifest"
+}
+
+case "${1:-}" in
+--check)
+	[ -f "$SRC/package.json" ] || die "pdfjs-dist isn't in node_modules"
+	tmp="$(mktemp -d)"
+	trap 'rm -rf "$tmp"' EXIT
+	copy_release "$tmp/pdfjs"
+	if diff -rq "$tmp/pdfjs" "$DEST" >"$tmp/diff.txt"; then
+		echo "vendor-sync: $DEST matches pdfjs-dist $(pinned)"
+	else
+		first="$(head -n1 "$tmp/diff.txt")"
+		first="${first#Only in $tmp/pdfjs*: }"
+		first="$(echo "$first" | sed "s#^Files $tmp/pdfjs/\(.*\) and .*#\1#")"
+		echo "vendor-sync: differs from pdfjs-dist $(pinned): $first" >&2
+		exit 1
+	fi
+	;;
+--verify) verify ;;
+"" | -*) die "usage: bin/update-pdfjs <version> | --check | --verify" ;;
+*)
+	[ "$1" = "$(pinned)" ] || die "$1 isn't the version pinned in package.json ($(pinned)); change package.json first"
+	tmp="$(mktemp -d)"
+	trap 'rm -rf "$tmp"' EXIT
+	copy_release "$tmp/pdfjs"
+	rm -rf "$DEST"
+	mkdir -p "$(dirname "$DEST")"
+	mv "$tmp/pdfjs" "$DEST"
+	echo "Copied pdfjs-dist $1 into $DEST"
+	;;
+esac

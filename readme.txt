@@ -13,6 +13,14 @@ Show a PDF on a page, with search, working links, download and full screen. Work
 
 Performant PDF Viewer is in development and not yet released.
 
+== External services ==
+
+The plugin and the viewer contact no outside service. The PDF.js library, its worker and its fonts and character maps are files inside the plugin, served from your site. Nothing is loaded from another host.
+
+== Third-party library ==
+
+This plugin bundles PDF.js by Mozilla, version 6.5.438, under the Apache License 2.0. Source: https://github.com/mozilla/pdf.js/tree/v6.5.438. The files in `assets/vendor/pdfjs/` are the release's built files from the `pdfjs-dist` package, unchanged.
+
 == Frequently Asked Questions ==
 
 = How do I use the shortcode? =
@@ -61,6 +69,7 @@ No. To show a PDF, a visitor's browser receives the whole file, so a viewer can'
 
 = 0.1.0 =
 * In development.
+* Bundles PDF.js 6.5.438 (Apache License 2.0), self-hosted, with a manifest of every file's size and SHA-256.
 * `wp performant-pdf status` for the shell: the status lines as a table or JSON, with exit codes 0, 1 and 2.
 * PDF Viewer block in the editor: choose a PDF from the Media Library, set layout, height, start page and the Download and Print buttons in the sidebar. The saved post holds a plain link to the file, so it still works if the plugin is turned off.
 * Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
