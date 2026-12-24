@@ -11,6 +11,7 @@ import { PanelBody, SelectControl, TextControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
 import { heightAllowed, linkText } from './values';
+import Preview, { effectiveSettings } from './preview';
 
 const TYPES = [ 'application/pdf' ];
 
@@ -242,7 +243,13 @@ export default function Edit( { attributes, setAttributes } ) {
 			)
 		);
 	} else {
-		body = el( 'p', null, text );
+		body = el( Preview, {
+			settings: effectiveSettings(
+				{ url, layout, height, page, download, print },
+				( window.perfpdfEditor || {} ).defaults || {},
+				text
+			),
+		} );
 	}
 
 	return el(

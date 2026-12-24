@@ -6,6 +6,7 @@
 	"keywords": [ "pdf", "document", "embed" ],
 	"textdomain": "performant-pdf-viewer",
 	"editorScript": "file:./index.js",
+	"editorStyle": "perfpdf-viewer",
 	"attributes": {
 		"id": { "type": "integer" },
 		"layout": { "type": "string", "enum": [ "scroll", "page" ] },

@@ -29,7 +29,7 @@ final class Block {
 	}
 
 	/**
-	 * What the editor knows: the site defaults and this site's host and port (for the same-site note).
+	 * What the editor knows: the site defaults, this site's host and port (for the same-site note) and the loader's data (for the live preview).
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -42,6 +42,7 @@ final class Block {
 			'defaults' => ViewerSettings::site_defaults(),
 			'siteHost' => $host,
 			'sitePort' => $port,
+			'loader'   => Assets::module_data(),
 		);
 	}
 
