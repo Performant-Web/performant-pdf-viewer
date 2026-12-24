@@ -1,0 +1,104 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { labPdf } from './utils/pdf-lab';
+import { testsCli } from './utils/debug-log';
+
+// F5: the pages and zoom controls, the page layout, the phone layout and right-to-left.
+async function link( requestUtils: any, attrs = '' ) {
+	const pdf = await labPdf( requestUtils, 'text-12.pdf' );
+	const post = await requestUtils.rest( {
+		method: 'POST',
+		path: '/wp/v2/pages',
+		data: { status: 'publish', title: 'Reading', content: `[performant_pdf_viewer id="${ pdf.id }" ${ attrs }]` },
+	} );
+	return post.link as string;
+}
+
+async function ready( page: any, url: string ) {
+	await page.goto( url, { waitUntil: 'domcontentloaded' } );
+	await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
+	await expect( page.locator( 'figure.perfpdf[data-perfpdf-state="ready"]' ) ).toBeVisible( { timeout: 30_000 } );
+}
+
+test.describe( 'Reading', () => {
+	test( 'chrome: pages, the page field and zoom', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await page.setViewportSize( { width: 1200, height: 900 } );
+		await ready( page, await link( requestUtils ) );
+		// A viewer 1,000 pixels wide.
+		await page.addStyleTag( { content: 'figure.perfpdf { width: 1000px; max-width: none; }' } );
+		await expect.poll( () => page.locator( 'figure.perfpdf' ).evaluate( ( el ) => el.clientWidth ) ).toBe( 1000 );
+		const pages = page.getByLabel( 'Pages' );
+		const live = page.locator( '.perfpdf__live' );
+		const field = page.getByRole( 'textbox', { name: 'Page number' } );
+
+		const first = ( await page.locator( '.page[data-page-number="1"]' ).boundingBox() )!;
+		const area = await pages.evaluate( ( el ) => el.clientWidth );
+		expect( Math.abs( first.width - area ) ).toBeLessThanOrEqual( 40 );
+		await expect( field ).toHaveValue( '1' );
+		await expect( page.getByText( 'of 12' ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'Previous page' } ) ).toBeDisabled();
+
+		await field.fill( '7' );
+		await field.press( 'Enter' );
+		await expect( live ).toHaveText( 'Page 7 of 12' );
+		await expect
+			.poll( async () => {
+				const top = ( await pages.boundingBox() )!.y;
+				return Math.abs( ( await page.locator( '.page[data-page-number="7"]' ).boundingBox() )!.y - top );
+			} )
+			.toBeLessThanOrEqual( 10 );
+
+		await field.fill( '15' );
+		await field.press( 'Enter' );
+		await expect( live ).toHaveText( 'Enter a page from 1 to 12.' );
+		await expect( field ).toHaveValue( '7' );
+
+		await page.getByRole( 'button', { name: 'Zoom in' } ).click();
+		const zoom = page.getByRole( 'combobox', { name: 'Zoom' } );
+		await expect( zoom.locator( 'option:checked' ) ).toHaveText( '125%' );
+		await page.addStyleTag( { content: 'figure.perfpdf { width: 900px; }' } );
+		await expect( zoom.locator( 'option:checked' ) ).toHaveText( '125%' );
+	} );
+
+	test( 'chrome: layout page shows one page at a time', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await page.setViewportSize( { width: 1000, height: 900 } );
+		await ready( page, await link( requestUtils, 'layout="page"' ) );
+		await page.getByRole( 'button', { name: 'Next page' } ).click();
+		await expect( page.getByRole( 'textbox', { name: 'Page number' } ) ).toHaveValue( '2' );
+		const area = ( await page.getByLabel( 'Pages' ).boundingBox() )!;
+		const two = ( await page.locator( '.page[data-page-number="2"]' ).boundingBox() )!;
+		expect( two.y ).toBeGreaterThanOrEqual( area.y - 10 );
+		expect( two.y ).toBeLessThan( area.y + 40 );
+	} );
+
+	test.describe( 'right to left', () => {
+		test.afterAll( () => testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' ) );
+		test( 'chrome: the chevron flips and the first control is at the right', async ( { page, requestUtils }, info ) => {
+			test.skip( info.project.name !== 'chrome' );
+			testsCli( 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-pdf-viewer/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfpdf-rtl.php' );
+			await page.setViewportSize( { width: 1000, height: 900 } );
+			await ready( page, await link( requestUtils ) );
+			const next = page.getByRole( 'button', { name: 'Next page' } );
+			expect( await next.evaluate( ( el ) => getComputedStyle( el, '::before' ).rotate ) ).toBe( '135deg' );
+			const first = ( await page.getByRole( 'button', { name: 'Previous page' } ).boundingBox() )!;
+			const last = ( await page.getByRole( 'combobox', { name: 'Zoom' } ).boundingBox() )!;
+			expect( first.x ).toBeGreaterThan( last.x );
+		} );
+	} );
+
+	test( '@android the phone layout', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'android' );
+		await ready( page, await link( requestUtils ) );
+		await expect( page.getByRole( 'combobox', { name: 'Zoom' } ) ).toBeHidden();
+		const stage = ( await page.locator( '.perfpdf__stage' ).boundingBox() )!;
+		const bar = page.getByRole( 'group', { name: 'PDF controls' } );
+		const barBox = ( await bar.boundingBox() )!;
+		expect( barBox.x + barBox.width ).toBeLessThanOrEqual( stage.x + stage.width + 1 );
+		for ( const control of await bar.locator( 'button:visible, input:visible, select:visible' ).all() ) {
+			const box = ( await control.boundingBox() )!;
+			expect( box.width ).toBeGreaterThanOrEqual( 44 );
+			expect( box.height ).toBeGreaterThanOrEqual( 44 );
+		}
+	} );
+} );

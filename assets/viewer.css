@@ -78,10 +78,127 @@
 /* The pages (SPEC F4 step 4). PDF.js needs an absolutely placed scroll container holding .pdfViewer. */
 .perfpdf__pages {
 	position: absolute;
-	inset: 0;
+	inset: var(--perfpdf-bar, 0px) 0 0 0;
 	overflow: auto;
 }
 
 .perfpdf[data-perfpdf-state="loading"] .perfpdf__pages {
 	visibility: hidden;
+}
+
+/* The toolbar (SPEC F5): a wrapping row, logical properties only so it mirrors in right-to-left. */
+.perfpdf__toolbar {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25em;
+	padding: 0.25em;
+	color: var(--perfpdf-toolbar-fg);
+	background: var(--perfpdf-toolbar-bg);
+	border-block-end: 1px solid currentColor;
+}
+
+.perfpdf__button,
+.perfpdf__page-field,
+.perfpdf__zoom {
+	min-inline-size: 24px;
+	min-block-size: 24px;
+	font: inherit;
+	color: inherit;
+}
+
+.perfpdf__button {
+	position: relative;
+	inline-size: 2em;
+	padding: 0;
+	background: transparent;
+	border: 1px solid currentColor;
+	cursor: pointer;
+}
+
+.perfpdf__button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.perfpdf__button::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 50%;
+	inset-block-start: 50%;
+	inline-size: 0.5em;
+	block-size: 0.5em;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	translate: -50% -50%;
+}
+
+/* Chevrons: Previous points to the start of the line and Next to the end. */
+.perfpdf__button--previous::before {
+	rotate: 135deg;
+}
+
+.perfpdf__button--next::before {
+	rotate: -45deg;
+}
+
+.perfpdf__button--previous:dir(rtl)::before {
+	rotate: -45deg;
+}
+
+.perfpdf__button--next:dir(rtl)::before {
+	rotate: 135deg;
+}
+
+.perfpdf__button--zoom-out::before,
+.perfpdf__button--zoom-in::before {
+	inline-size: 0.8em;
+	block-size: 0;
+	border-width: 2px 0 0;
+}
+
+.perfpdf__button--zoom-in::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: 50%;
+	inset-block-start: 50%;
+	inline-size: 0;
+	block-size: 0.8em;
+	border-inline-start: 2px solid currentColor;
+	translate: -50% -50%;
+}
+
+.perfpdf__page-field {
+	inline-size: 3.5em;
+	text-align: center;
+}
+
+.perfpdf--narrow .perfpdf__zoom {
+	display: none;
+}
+
+.perfpdf__toolbar :focus-visible,
+.perfpdf__pages:focus-visible {
+	outline: 2px solid var(--perfpdf-focus);
+	outline-offset: 1px;
+}
+
+.perfpdf__live {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+	.perfpdf__button,
+	.perfpdf__page-field,
+	.perfpdf__zoom {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+	}
 }

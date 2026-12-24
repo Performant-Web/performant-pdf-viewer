@@ -57,7 +57,14 @@ export default defineConfig( {
 	projects: [
 		{
 			name: 'chrome',
+			grepInvert: /@android/,
 			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
+		},
+		// The phone profile, on the Chromium the dev image has (SPEC §11); the specs that name it use it.
+		{
+			name: 'android',
+			grep: /@android/,
+			use: { ...devices[ 'Pixel 7' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
 		},
 	],
 } );

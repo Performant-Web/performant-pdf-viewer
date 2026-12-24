@@ -93,7 +93,10 @@ final class Assets {
 
 		return array(
 			'base'    => plugins_url( 'assets/', PERFPDF_FILE ),
-			'modules' => array( 'viewer' => 'viewer.js?ver=' . PERFPDF_VERSION ),
+			'modules' => array(
+				'viewer'  => 'viewer.js?ver=' . PERFPDF_VERSION,
+				'toolbar' => 'toolbar.js?ver=' . PERFPDF_VERSION,
+			),
 			'pdfjs'   => (object) $pdfjs,
 			'folders' => (object) $folders,
 			'labels'  => self::labels(),
@@ -175,6 +178,22 @@ final class Assets {
 			'region'         => __( 'PDF: %s', 'performant-pdf-viewer' ),
 			/* translators: %d: the page number (PDF.js's page landmark). */
 			'page'           => __( 'Page %d', 'performant-pdf-viewer' ),
+			'controls'       => __( 'PDF controls', 'performant-pdf-viewer' ),
+			'pages'          => __( 'Pages', 'performant-pdf-viewer' ),
+			'previousPage'   => __( 'Previous page', 'performant-pdf-viewer' ),
+			'nextPage'       => __( 'Next page', 'performant-pdf-viewer' ),
+			'pageNumber'     => __( 'Page number', 'performant-pdf-viewer' ),
+			/* translators: %d: the number of pages. */
+			'pageOf'         => __( 'of %d', 'performant-pdf-viewer' ),
+			/* translators: 1: the current page, 2: the number of pages. */
+			'pageAnnounce'   => __( 'Page %1$d of %2$d', 'performant-pdf-viewer' ),
+			/* translators: %d: the number of pages. */
+			'pageRange'      => __( 'Enter a page from 1 to %d.', 'performant-pdf-viewer' ),
+			'zoomOut'        => __( 'Zoom out', 'performant-pdf-viewer' ),
+			'zoomIn'         => __( 'Zoom in', 'performant-pdf-viewer' ),
+			'zoom'           => __( 'Zoom', 'performant-pdf-viewer' ),
+			'fitWidth'       => __( 'Fit width', 'performant-pdf-viewer' ),
+			'fitPage'        => __( 'Fit page', 'performant-pdf-viewer' ),
 		);
 
 		/**
