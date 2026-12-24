@@ -130,7 +130,7 @@ class MarkupTest extends WP_UnitTestCase {
 		$out = Markup::render( $id, array() );
 		$this->assertStringContainsString( 'data-perfpdf-state="other-host"', $out );
 		$this->assertStringContainsString( 'href="http://cdn.example.test/uploads/', $out );
-		$this->assertStringNotContainsString( 'cdn.example.test, so', $out );
+		$this->assertStringNotContainsString( 'perfpdf-note', $out );
 		$this->assertFalse( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
 
 		$post = self::factory()->post->create();
@@ -204,6 +204,8 @@ class MarkupTest extends WP_UnitTestCase {
 		Markup::render( $id, array() );
 		remove_all_filters( 'query' );
 
+		// An empty log means the filter saw nothing, so the budget check below would pass vacuously.
+		$this->assertNotEmpty( $this->queries );
 		$this->assertLessThanOrEqual( 2, count( $this->queries ) );
 		foreach ( $this->queries as $sql ) {
 			$this->assertDoesNotMatchRegularExpression( '/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i', $sql );
