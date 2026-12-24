@@ -1,7 +1,7 @@
 // toolbar.js's pure helpers (SPEC F5 Zoom and Pages).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zoomStep, pageRequest, fill } from '../../assets/toolbar.js';
+import { zoomStep, pageRequest, fill, matchText } from '../../assets/toolbar.js';
 
 test( 'zoom steps from 100% go to 125% and 75%', () => {
 	assert.equal( zoomStep( 1, 1 ), 125 );
@@ -29,4 +29,11 @@ test( 'a page outside 1 to the count, or not a number, gives the range text', ()
 test( 'fill puts numbered and plain values in', () => {
 	assert.equal( fill( 'Page %1$d of %2$d', 7, 12 ), 'Page 7 of 12' );
 	assert.equal( fill( 'of %d', 12 ), 'of 12' );
+} );
+
+test( 'matchText gives "{i} of {n}", "No matches", or nothing before a search', () => {
+	const labels = { matchCount: '%1$d of %2$d', noMatches: 'No matches' };
+	assert.equal( matchText( { current: 2, total: 3 }, labels ), '2 of 3' );
+	assert.equal( matchText( { current: 0, total: 0 }, labels ), 'No matches' );
+	assert.equal( matchText( null, labels ), '' );
 } );

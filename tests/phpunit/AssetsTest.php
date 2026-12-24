@@ -109,7 +109,7 @@ class AssetsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '?', implode( '', $folders ) );
 		$this->assertSame( 'viewer.js?ver=' . PERFPDF_VERSION, $data['modules']['viewer'] );
 		$this->assertSame( 'toolbar.js?ver=' . PERFPDF_VERSION, $data['modules']['toolbar'] );
-		foreach ( array( 'controls', 'pages', 'previousPage', 'nextPage', 'pageNumber', 'pageOf', 'pageAnnounce', 'pageRange', 'zoomOut', 'zoomIn', 'zoom', 'fitWidth', 'fitPage' ) as $key ) {
+		foreach ( array( 'controls', 'pages', 'previousPage', 'nextPage', 'pageNumber', 'pageOf', 'pageAnnounce', 'pageRange', 'zoomOut', 'zoomIn', 'zoom', 'fitWidth', 'fitPage', 'search', 'searchField', 'previousMatch', 'nextMatch', 'matchCount', 'noMatches' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
 		$this->assertLessThan( 2048, strlen( wp_json_encode( $data ) ) );

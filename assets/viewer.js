@@ -244,10 +244,15 @@ async function show( figure, data, parts ) {
 	const l10n = makeL10n( labels, document );
 	const eventBus = new components.EventBus();
 	const linkService = new components.PDFLinkService( { eventBus } );
+	const findController = new components.PDFFindController( {
+		linkService,
+		eventBus,
+	} );
 	const viewer = new components.PDFViewer( {
 		container: pages,
 		eventBus,
 		linkService,
+		findController,
 		l10n,
 		textLayerMode: 1,
 		annotationMode: lib.AnnotationMode.ENABLE,

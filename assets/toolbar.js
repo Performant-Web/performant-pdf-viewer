@@ -35,6 +35,14 @@ export function fill( text, ...values ) {
 	);
 }
 
+// "{i} of {n}" or "No matches" for PDF.js's { current, total } count; empty before any search.
+export function matchText( count, labels ) {
+	if ( ! count || ! count.total ) {
+		return count ? labels.noMatches : '';
+	}
+	return fill( labels.matchCount, count.current, count.total );
+}
+
 // ---- The toolbar ----
 
 function make( document, tag, attributes = {}, text ) {
@@ -189,6 +197,18 @@ export function buildToolbar( figure, viewer, labels ) {
 	} ).observe( bar );
 	sync();
 
+	addSearch( {
+		document,
+		eventBus,
+		labels,
+		announce,
+		figure,
+		add: ( name, element ) => {
+			controls.set( name, element );
+			bar.appendChild( element );
+		},
+	} );
+
 	return {
 		element: bar,
 		announce,
@@ -198,4 +218,124 @@ export function buildToolbar( figure, viewer, labels ) {
 			bar.appendChild( element );
 		},
 	};
+}
+
+// ---- Search (SPEC F5): PDF.js's find controller does the matching; this is the field, the buttons and the result ----
+
+const SEARCH_PAUSE = 250;
+// PDF.js's FindState.PENDING.
+const FIND_PENDING = 3;
+
+function addSearch( { document, eventBus, labels, announce, figure, add } ) {
+	const wrap = make( document, 'span', { class: 'perfpdf__search' } );
+	const toggle = make( document, 'button', {
+		type: 'button',
+		class: 'perfpdf__button perfpdf__button--search',
+		'aria-label': labels.search,
+		'aria-expanded': 'false',
+	} );
+	const field = make( document, 'input', {
+		type: 'text',
+		class: 'perfpdf__search-field',
+		'aria-label': labels.searchField,
+	} );
+	const arrow = ( name, label ) =>
+		make( document, 'button', {
+			type: 'button',
+			class: 'perfpdf__button perfpdf__button--' + name,
+			'aria-label': label,
+			disabled: '',
+		} );
+	const before = arrow( 'previous-match', labels.previousMatch );
+	const after = arrow( 'next-match', labels.nextMatch );
+	const result = make( document, 'span', {
+		class: 'perfpdf__search-result',
+	} );
+	[ field, before, after, result ].forEach( ( el ) =>
+		wrap.appendChild( el )
+	);
+	add( 'searchButton', toggle );
+	add( 'search', wrap );
+
+	let timer = null;
+	let spoken = false;
+	const find = ( type, backwards = false ) => {
+		spoken = true;
+		eventBus.dispatch( 'find', {
+			source: wrap,
+			type,
+			query: field.value,
+			caseSensitive: false,
+			matchDiacritics: false,
+			entireWord: false,
+			highlightAll: true,
+			findPrevious: backwards,
+		} );
+	};
+	const clear = () => {
+		clearTimeout( timer );
+		spoken = false;
+		field.value = '';
+		result.textContent = '';
+		before.disabled = true;
+		after.disabled = true;
+		eventBus.dispatch( 'findbarclose', { source: wrap } );
+	};
+	const setOpen = ( open ) => {
+		figure.classList.toggle( 'perfpdf--search-open', open );
+		toggle.setAttribute( 'aria-expanded', String( open ) );
+	};
+
+	const show = ( matchesCount ) => {
+		if ( ! spoken || ! field.value ) {
+			return;
+		}
+		const text = matchText( matchesCount, labels );
+		before.disabled = ! matchesCount.total;
+		after.disabled = ! matchesCount.total;
+		if ( text !== result.textContent ) {
+			result.textContent = text;
+			announce( text );
+		}
+	};
+	eventBus.on( 'updatefindmatchescount', ( { matchesCount } ) =>
+		show( matchesCount )
+	);
+	eventBus.on( 'updatefindcontrolstate', ( { matchesCount, state } ) => {
+		if ( state !== FIND_PENDING ) {
+			show( matchesCount );
+		}
+	} );
+
+	field.addEventListener( 'input', () => {
+		clearTimeout( timer );
+		if ( ! field.value ) {
+			clear();
+			return;
+		}
+		// 'again' searches at once; the pause is ours, so PDF.js's own delay is not added.
+		timer = setTimeout( () => find( 'again' ), SEARCH_PAUSE );
+	} );
+	field.addEventListener( 'keydown', ( event ) => {
+		if ( event.key === 'Enter' ) {
+			event.preventDefault();
+			if ( field.value ) {
+				clearTimeout( timer );
+				find( 'again', event.shiftKey );
+			}
+		} else if ( event.key === 'Escape' ) {
+			const empty = ! field.value;
+			clear();
+			if ( empty && figure.classList.contains( 'perfpdf--narrow' ) ) {
+				setOpen( false );
+				toggle.focus();
+			}
+		}
+	} );
+	before.addEventListener( 'click', () => find( 'again', true ) );
+	after.addEventListener( 'click', () => find( 'again' ) );
+	toggle.addEventListener( 'click', () => {
+		setOpen( true );
+		field.focus();
+	} );
 }

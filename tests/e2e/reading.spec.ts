@@ -60,6 +60,53 @@ test.describe( 'Reading', () => {
 		await expect( zoom.locator( 'option:checked' ) ).toHaveText( '125%' );
 	} );
 
+	test( 'chrome: search finds, counts and moves between matches', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await page.setViewportSize( { width: 1200, height: 900 } );
+		await ready( page, await link( requestUtils ) );
+		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
+		const pageField = page.getByRole( 'textbox', { name: 'Page number' } );
+		const live = page.locator( '.perfpdf__live' );
+		const result = page.locator( '.perfpdf__search-result' );
+
+		await field.fill( 'lighthouse' );
+		await expect( result ).toHaveText( '1 of 3' );
+		await expect( pageField ).toHaveValue( '2' );
+		await expect( page.locator( '.page[data-page-number="2"] .highlight.selected' ) ).toHaveCount( 1 );
+		await field.press( 'Enter' );
+		await field.press( 'Enter' );
+		await expect( result ).toHaveText( '3 of 3' );
+		await expect( pageField ).toHaveValue( '11' );
+		await field.press( 'Shift+Enter' );
+		await expect( result ).toHaveText( '2 of 3' );
+
+		for ( const text of [ 'Lighthouse', 'lighthóuse' ] ) {
+			await field.fill( text );
+			await expect( result ).toHaveText( /^\d of 3$/ );
+		}
+		await field.fill( 'zebra' );
+		await expect( result ).toHaveText( 'No matches' );
+		await expect( live ).toHaveText( 'No matches' );
+		await expect( page.getByRole( 'button', { name: 'Next match' } ) ).toBeDisabled();
+
+		await field.press( 'Escape' );
+		await expect( field ).toHaveValue( '' );
+		await expect( result ).toHaveText( '' );
+	} );
+
+	test( 'chrome: search in a scanned PDF gives no matches', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		const pdf = await labPdf( requestUtils, 'scanned-3.pdf' );
+		const post = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/pages',
+			data: { status: 'publish', title: 'Scanned', content: `[performant_pdf_viewer id="${ pdf.id }"]` },
+		} );
+		await ready( page, post.link );
+		await page.getByRole( 'textbox', { name: 'Search in this PDF' } ).fill( 'lighthouse' );
+		await expect( page.locator( '.perfpdf__search-result' ) ).toHaveText( 'No matches' );
+	} );
+
 	test( 'chrome: layout page shows one page at a time', async ( { page, requestUtils }, info ) => {
 		test.skip( info.project.name !== 'chrome' );
 		await page.setViewportSize( { width: 1000, height: 900 } );
@@ -85,6 +132,22 @@ test.describe( 'Reading', () => {
 			const last = ( await page.getByRole( 'combobox', { name: 'Zoom' } ).boundingBox() )!;
 			expect( first.x ).toBeGreaterThan( last.x );
 		} );
+	} );
+
+	test( '@android search is behind the Search button', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'android' );
+		await ready( page, await link( requestUtils ) );
+		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
+		const button = page.getByRole( 'button', { name: 'Search', exact: true } );
+		await expect( field ).toBeHidden();
+		const box = ( await button.boundingBox() )!;
+		expect( box.width ).toBeGreaterThanOrEqual( 44 );
+		expect( box.height ).toBeGreaterThanOrEqual( 44 );
+		await button.click();
+		await expect( field ).toBeFocused();
+		await field.press( 'Escape' );
+		await expect( field ).toBeHidden();
+		await expect( button ).toBeFocused();
 	} );
 
 	test( '@android the phone layout', async ( { page, requestUtils }, info ) => {
