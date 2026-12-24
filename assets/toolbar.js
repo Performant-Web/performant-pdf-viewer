@@ -1,0 +1,201 @@
+// The toolbar (SPEC F5): page and zoom controls, the live region and the Pages area's label.
+// Plain ES module, shipped as written. Search, Download, Print and Full screen add their controls through addControl().
+
+export const ZOOM_STEPS = [ 50, 75, 100, 125, 150, 200, 300 ];
+
+// ---- Pure helpers (unit tested) ----
+
+// The next zoom step in a direction (1 or -1) from a scale (1 = 100%), or null at the end of the steps.
+export function zoomStep( scale, direction ) {
+	const percent = scale * 100;
+	if ( direction > 0 ) {
+		return ZOOM_STEPS.find( ( step ) => step > percent + 0.5 ) ?? null;
+	}
+	return (
+		[ ...ZOOM_STEPS ].reverse().find( ( step ) => step < percent - 0.5 ) ??
+		null
+	);
+}
+
+// What a typed page number means: { page } inside 1 to count, else { message } with the range text.
+export function pageRequest( text, count, rangeLabel ) {
+	const value = String( text ).trim();
+	const page = /^\d+$/.test( value ) ? Number( value ) : NaN;
+	if ( page >= 1 && page <= count ) {
+		return { page };
+	}
+	return { message: fill( rangeLabel, count ) };
+}
+
+// "of %d", "Page %1$d of %2$d" and "Enter a page from 1 to %d." with the values put in.
+export function fill( text, ...values ) {
+	let next = 0;
+	return String( text ).replace( /%(?:(\d)\$)?d/g, ( match, position ) =>
+		String( values[ position ? position - 1 : next++ ] )
+	);
+}
+
+// ---- The toolbar ----
+
+function make( document, tag, attributes = {}, text ) {
+	const element = document.createElement( tag );
+	Object.entries( attributes ).forEach( ( [ key, value ] ) =>
+		element.setAttribute( key, value )
+	);
+	if ( text !== undefined ) {
+		element.textContent = text;
+	}
+	return element;
+}
+
+// viewer: { pdfViewer, eventBus, pages (the scroll container), count }.
+export function buildToolbar( figure, viewer, labels ) {
+	const document = figure.ownerDocument;
+	const stage = figure.querySelector( '.perfpdf__stage' );
+	const { pdfViewer, eventBus, pages, count } = viewer;
+
+	const bar = make( document, 'div', {
+		role: 'group',
+		'aria-label': labels.controls,
+		class: 'perfpdf__toolbar',
+	} );
+	const live = make( document, 'div', {
+		'aria-live': 'polite',
+		class: 'perfpdf__live',
+	} );
+	const announce = ( text ) => {
+		live.textContent = '';
+		live.textContent = text;
+	};
+
+	const button = ( name, label ) =>
+		make( document, 'button', {
+			type: 'button',
+			class: 'perfpdf__button perfpdf__button--' + name,
+			'aria-label': label,
+		} );
+	const previous = button( 'previous', labels.previousPage );
+	const next = button( 'next', labels.nextPage );
+	const field = make( document, 'input', {
+		type: 'text',
+		inputmode: 'numeric',
+		class: 'perfpdf__page-field',
+		'aria-label': labels.pageNumber,
+	} );
+	const total = make(
+		document,
+		'span',
+		{ class: 'perfpdf__page-total' },
+		fill( labels.pageOf, count )
+	);
+	const zoomOut = button( 'zoom-out', labels.zoomOut );
+	const zoomIn = button( 'zoom-in', labels.zoomIn );
+	const zoom = make( document, 'select', {
+		class: 'perfpdf__zoom',
+		'aria-label': labels.zoom,
+	} );
+	[
+		[ 'page-width', labels.fitWidth ],
+		[ 'page-fit', labels.fitPage ],
+		...ZOOM_STEPS.map( ( step ) => [ String( step / 100 ), step + '%' ] ),
+	].forEach( ( [ value, text ] ) =>
+		zoom.appendChild( make( document, 'option', { value }, text ) )
+	);
+
+	const controls = new Map( [
+		[ 'previous', previous ],
+		[ 'next', next ],
+		[ 'page', field ],
+		[ 'total', total ],
+		[ 'zoomOut', zoomOut ],
+		[ 'zoomIn', zoomIn ],
+		[ 'zoom', zoom ],
+	] );
+	controls.forEach( ( element ) => bar.appendChild( element ) );
+
+	const sync = () => {
+		const page = pdfViewer.currentPageNumber;
+		if ( field.ownerDocument.activeElement !== field ) {
+			field.value = String( page );
+		}
+		previous.disabled = page <= 1;
+		next.disabled = page >= count;
+		zoomOut.disabled = zoomStep( pdfViewer.currentScale, -1 ) === null;
+		zoomIn.disabled = zoomStep( pdfViewer.currentScale, 1 ) === null;
+		const preset = String( pdfViewer.currentScaleValue );
+		const known = Array.from( zoom.options ).some(
+			( o ) => o.value === preset
+		);
+		zoom.value = known
+			? preset
+			: String( Math.round( pdfViewer.currentScale * 100 ) / 100 );
+	};
+	const turn = ( move ) => {
+		move();
+		sync();
+		announce(
+			fill( labels.pageAnnounce, pdfViewer.currentPageNumber, count )
+		);
+	};
+
+	previous.addEventListener( 'click', () =>
+		turn( () => pdfViewer.previousPage() )
+	);
+	next.addEventListener( 'click', () => turn( () => pdfViewer.nextPage() ) );
+	field.addEventListener( 'keydown', ( event ) => {
+		if ( event.key !== 'Enter' ) {
+			return;
+		}
+		const request = pageRequest( field.value, count, labels.pageRange );
+		if ( request.page ) {
+			turn( () => {
+				pdfViewer.currentPageNumber = request.page;
+			} );
+			return;
+		}
+		field.value = String( pdfViewer.currentPageNumber );
+		announce( request.message );
+	} );
+	field.addEventListener( 'blur', sync );
+	const zoomTo = ( step ) => {
+		if ( step !== null ) {
+			pdfViewer.currentScaleValue = String( step / 100 );
+		}
+	};
+	zoomOut.addEventListener( 'click', () =>
+		zoomTo( zoomStep( pdfViewer.currentScale, -1 ) )
+	);
+	zoomIn.addEventListener( 'click', () =>
+		zoomTo( zoomStep( pdfViewer.currentScale, 1 ) )
+	);
+	zoom.addEventListener( 'change', () => {
+		pdfViewer.currentScaleValue = zoom.value;
+	} );
+	eventBus.on( 'pagechanging', sync );
+	eventBus.on( 'scalechanging', sync );
+
+	// The zoom choice is hidden when the viewer is under 600 CSS pixels wide.
+	new globalThis.ResizeObserver( () => {
+		figure.classList.toggle( 'perfpdf--narrow', figure.clientWidth < 600 );
+	} ).observe( figure );
+
+	pages.setAttribute( 'tabindex', '0' );
+	pages.setAttribute( 'aria-label', labels.pages );
+	stage.insertBefore( bar, pages );
+	stage.appendChild( live );
+	// The pages area is placed absolutely (PDF.js needs that), so it starts below the toolbar, however many rows it has.
+	new globalThis.ResizeObserver( () => {
+		stage.style.setProperty( '--perfpdf-bar', bar.offsetHeight + 'px' );
+	} ).observe( bar );
+	sync();
+
+	return {
+		element: bar,
+		announce,
+		// Later controls go in at their place in the table's order, after the ones before them.
+		addControl( name, element ) {
+			controls.set( name, element );
+			bar.appendChild( element );
+		},
+	};
+}

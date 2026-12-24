@@ -176,6 +176,9 @@ function makeL10n( labels, document ) {
 	};
 }
 
+// PDF.js's ScrollMode.PAGE.
+const SCROLL_MODE_PAGE = 3;
+
 // ---- One viewer ----
 
 function say( stage, text ) {
@@ -252,17 +255,28 @@ async function show( figure, data, parts ) {
 	} );
 	linkService.setViewer( viewer );
 
-	// Only Fit width exists until the toolbar (milestone 2) lets the visitor choose a zoom.
+	// Fit width until the toolbar lets the visitor choose; a Fit choice is worked out again on a width change.
 	eventBus.on( 'pagesinit', () => {
+		if ( settings.layout === 'page' ) {
+			viewer.scrollMode = SCROLL_MODE_PAGE;
+		}
 		viewer.currentScaleValue = 'page-width';
 		for ( let i = 0; i < pdf.numPages; i++ ) {
 			l10n.translateOnce( viewer.getPageView( i ).div );
 		}
 		viewer.currentPageNumber = startPage( settings.page, pdf.numPages );
 	} );
+	// PDF.js makes each text layer a tab stop; Tab goes from the Pages area to the next element instead.
+	eventBus.on( 'textlayerrendered', ( { source } ) => {
+		source.textLayer?.div?.removeAttribute( 'tabindex' );
+	} );
 	new GLOBALS.ResizeObserver( () => {
-		if ( viewer.pdfDocument ) {
-			viewer.currentScaleValue = 'page-width';
+		const value = viewer.currentScaleValue;
+		if (
+			viewer.pdfDocument &&
+			( value === 'page-width' || value === 'page-fit' )
+		) {
+			viewer.currentScaleValue = value;
 		}
 	} ).observe( stage );
 
@@ -270,9 +284,19 @@ async function show( figure, data, parts ) {
 	linkService.setDocument( pdf, null );
 	await Promise.race( [ viewer.onePageRendered, failed ] );
 
+	const toolbarModule = await import(
+		data.base + ( data.modules.toolbar || 'toolbar.js' )
+	);
+	toolbarModule.buildToolbar(
+		figure,
+		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages },
+		labels,
+		{ layout: settings.layout }
+	);
+
 	figure.setAttribute( 'data-perfpdf-state', 'ready' );
-	stage.setAttribute( 'role', 'region' );
-	stage.setAttribute(
+	figure.setAttribute( 'role', 'region' );
+	figure.setAttribute(
 		'aria-label',
 		fill( labels.region || '%s', settings.title )
 	);
