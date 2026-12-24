@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { start } from '../../assets/loader.js';
 
 const DATA = { base: 'http://x/assets/', modules: { viewer: 'viewer.js?ver=1' }, labels: { loading: 'Loading', errorLibrary: 'Cannot start' } };
-const WIN = { IntersectionObserver: class {}, Worker() {}, Promise, structuredClone() {} };
+const WIN = { IntersectionObserver: class {}, Worker() {}, Promise, structuredClone() {}, ReadableStream() {}, AbortController() {} };
 
 function makeFigure( state = 'waiting' ) {
 	const attrs = { 'data-perfpdf-state': state };
