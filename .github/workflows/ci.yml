@@ -172,7 +172,7 @@ jobs:
       # Everything a WordPress.org reviewer would bounce (factory WPORG.md, factory#123).
       - name: WordPress.org readiness
         if: steps.plan.outputs.docs-only != 'true'
-        uses: Performant-Web/ci/.github/actions/wporg-readiness@ce9dc2e127b01ea1f1b6de6b567c75e913a7fae8 # v1.0.0
+        uses: Performant-Web/ci/.github/actions/wporg-readiness@e89d9f65c9702f9b64716fae57e0117d13f3fc87 # main, 2026-12-24 (ci#70)
         with:
           zip: dist/performant-pdf-viewer.zip
 
