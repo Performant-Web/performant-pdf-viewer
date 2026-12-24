@@ -1,0 +1,307 @@
+// The viewer (SPEC F4 steps 2 to 4): opens a PDF with our own bundled PDF.js and shows its pages at Fit width.
+// Plain ES module, shipped as written. Toolbar, links, search and print are milestone 2 (F5).
+
+// ---- Pure helpers (unit tested) ----
+
+// The first page to show: the requested one, kept inside the document.
+export function startPage( requested, count ) {
+	const wanted = Number.isFinite( requested ) ? Math.floor( requested ) : 1;
+	return Math.min( Math.max( 1, wanted ), Math.max( 1, count ) );
+}
+
+// What getDocument() gets, apart from the shared worker (SPEC F4 step 3, §15.2).
+export function documentOptions( data, url ) {
+	const folder = ( name ) =>
+		( data.base + data.folders[ name ] ).replace( /\/?$/, '/' );
+	const options = {
+		url,
+		isEvalSupported: false,
+		disableRange: false,
+		disableStream: true,
+		disableAutoFetch: true,
+		cMapUrl: folder( 'cmaps' ),
+		cMapPacked: true,
+		standardFontDataUrl: folder( 'standardFonts' ),
+		enableXfa: false,
+	};
+	if ( data.folders.wasm ) {
+		options.wasmUrl = folder( 'wasm' );
+	}
+	return options;
+}
+
+// "Loading… %d%%" or "PDF: %s" with the value put in.
+function fill( text, value ) {
+	return String( text ).replace( /%d(%%)?|%s/, ( match, percent ) =>
+		percent ? value + '%' : value
+	);
+}
+
+// ---- Our own copy of PDF.js, once per page (SPEC F4 "Our own copy only", §15.3) ----
+
+let libraryPromise = null;
+let workerPromise = null;
+let styleDone = null;
+
+const GLOBALS = globalThis;
+
+function restore( name, had, before ) {
+	try {
+		if ( had ) {
+			GLOBALS[ name ] = before;
+		} else {
+			delete GLOBALS[ name ];
+		}
+	} catch {
+		// A global that cannot be changed stays as the page made it.
+	}
+}
+
+function urlOf( data, key ) {
+	if ( ! data.pdfjs || ! data.pdfjs[ key ] ) {
+		throw new Error( 'missing ' + key );
+	}
+	return data.base + data.pdfjs[ key ];
+}
+
+// The library, then the viewer components. The components read `globalThis.pdfjsLib` while they load, and the
+// library sets it itself, so the earlier value is kept aside before either import and put back after both.
+function loadLibrary( data ) {
+	libraryPromise =
+		libraryPromise ||
+		( async () => {
+			const urls = [ 'library', 'viewer', 'worker' ].map( ( key ) =>
+				urlOf( data, key )
+			);
+			const had = Object.hasOwn( GLOBALS, 'pdfjsLib' );
+			const before = GLOBALS.pdfjsLib;
+			let parts;
+			try {
+				const lib = await import( urls[ 0 ] );
+				GLOBALS.pdfjsLib = lib;
+				const viewer = await import( urls[ 1 ] );
+				parts = { lib, viewer, workerUrl: urls[ 2 ] };
+			} finally {
+				restore( 'pdfjsLib', had, before );
+			}
+			return parts;
+		} )();
+	return libraryPromise;
+}
+
+function addStyle( document, data ) {
+	styleDone =
+		styleDone ||
+		new Promise( ( resolve ) => {
+			const link = document.createElement( 'link' );
+			link.rel = 'stylesheet';
+			link.href = urlOf( data, 'viewerCss' );
+			link.addEventListener( 'load', resolve );
+			link.addEventListener( 'error', resolve );
+			document.head.appendChild( link );
+		} );
+	return styleDone;
+}
+
+// Another copy's worker code on the page (`globalThis.pdfjsWorker.WorkerMessageHandler`) would make PDF.js run
+// on the main thread, so it is hidden while we create the worker and open a document.
+function withoutOtherWorker( fn ) {
+	const had = Object.hasOwn( GLOBALS, 'pdfjsWorker' );
+	const before = GLOBALS.pdfjsWorker;
+	try {
+		delete GLOBALS.pdfjsWorker;
+	} catch {
+		// Cannot be hidden; PDF.js still gets our worker as a port.
+	}
+	let result;
+	try {
+		result = fn();
+	} finally {
+		if ( had && GLOBALS.pdfjsWorker !== before ) {
+			restore( 'pdfjsWorker', had, before );
+		}
+	}
+	return result;
+}
+
+// One worker for every viewer on the page. `failed` rejects if the worker file cannot be started.
+function sharedWorker( { lib, workerUrl } ) {
+	workerPromise =
+		workerPromise ||
+		withoutOtherWorker( () => {
+			const port = new GLOBALS.Worker( workerUrl, { type: 'module' } );
+			const failed = new Promise( ( resolve, reject ) => {
+				port.addEventListener( 'error', () =>
+					reject( new Error( 'worker' ) )
+				);
+			} );
+			failed.catch( () => {} );
+			return { worker: new lib.PDFWorker( { port } ), failed };
+		} );
+	return workerPromise;
+}
+
+// ---- Strings PDF.js's page viewer needs, from our labels (no PDF.js locale file is loaded) ----
+
+function makeL10n( labels, document ) {
+	const apply = ( element ) => {
+		const nodes = [
+			element,
+			...element.querySelectorAll( '[data-l10n-id]' ),
+		];
+		nodes.forEach( ( node ) => {
+			if (
+				node.getAttribute &&
+				node.getAttribute( 'data-l10n-id' ) === 'pdfjs-page-landmark'
+			) {
+				const args = JSON.parse(
+					node.getAttribute( 'data-l10n-args' )
+				);
+				node.setAttribute(
+					'aria-label',
+					fill( labels.page, args.page )
+				);
+			}
+		} );
+	};
+	return {
+		getLanguage: () => document.documentElement.lang || 'en-us',
+		getDirection: () => document.dir || 'ltr',
+		get: async () => '',
+		translate: async ( element ) => apply( element ),
+		translateOnce: async ( element ) => apply( element ),
+		destroy: async () => {},
+		pause: () => {},
+		resume: () => {},
+	};
+}
+
+// ---- One viewer ----
+
+function say( stage, text ) {
+	let status = stage.querySelector( '[role="status"]' );
+	if ( ! status ) {
+		status = stage.ownerDocument.createElement( 'p' );
+		status.setAttribute( 'role', 'status' );
+		stage.appendChild( status );
+	}
+	status.textContent = text || '';
+}
+
+function fail( figure, state, text ) {
+	const stage = figure.querySelector( '.perfpdf__stage' );
+	figure.setAttribute( 'data-perfpdf-state', state );
+	stage.querySelector( '.perfpdf__pages' )?.remove();
+	say( stage, text );
+}
+
+function passwordError() {
+	const error = new Error( 'password' );
+	error.name = 'PasswordException';
+	return error;
+}
+
+async function show( figure, data, parts ) {
+	const { lib, viewer: components } = parts;
+	const document = figure.ownerDocument;
+	const stage = figure.querySelector( '.perfpdf__stage' );
+	const labels = data.labels || {};
+	const settings = JSON.parse( figure.getAttribute( 'data-perfpdf' ) );
+	const { worker, failed } = await sharedWorker( parts );
+
+	const pages = document.createElement( 'div' );
+	pages.className = 'perfpdf__pages';
+	pages.appendChild( document.createElement( 'div' ) ).className =
+		'pdfViewer';
+	stage.appendChild( pages );
+
+	const task = withoutOtherWorker( () =>
+		lib.getDocument( {
+			...documentOptions( data, settings.url ),
+			worker,
+		} )
+	);
+	task.promise.catch( () => {} );
+	const needsPassword = new Promise( ( resolve, reject ) => {
+		task.onPassword = () => reject( passwordError() );
+	} );
+	task.onProgress = ( { loaded, total } ) => {
+		if ( total > 0 && labels.loadingPercent ) {
+			say(
+				stage,
+				fill(
+					labels.loadingPercent,
+					Math.floor( ( loaded / total ) * 100 )
+				)
+			);
+		}
+	};
+	const pdf = await Promise.race( [ task.promise, failed, needsPassword ] );
+
+	const l10n = makeL10n( labels, document );
+	const eventBus = new components.EventBus();
+	const linkService = new components.PDFLinkService( { eventBus } );
+	const viewer = new components.PDFViewer( {
+		container: pages,
+		eventBus,
+		linkService,
+		l10n,
+		textLayerMode: 1,
+		annotationMode: lib.AnnotationMode.ENABLE,
+		scriptingManager: null,
+	} );
+	linkService.setViewer( viewer );
+
+	// Only Fit width exists until the toolbar (milestone 2) lets the visitor choose a zoom.
+	eventBus.on( 'pagesinit', () => {
+		viewer.currentScaleValue = 'page-width';
+		for ( let i = 0; i < pdf.numPages; i++ ) {
+			l10n.translateOnce( viewer.getPageView( i ).div );
+		}
+		viewer.currentPageNumber = startPage( settings.page, pdf.numPages );
+	} );
+	new GLOBALS.ResizeObserver( () => {
+		if ( viewer.pdfDocument ) {
+			viewer.currentScaleValue = 'page-width';
+		}
+	} ).observe( stage );
+
+	viewer.setDocument( pdf );
+	linkService.setDocument( pdf, null );
+	await Promise.race( [ viewer.onePageRendered, failed ] );
+
+	figure.setAttribute( 'data-perfpdf-state', 'ready' );
+	stage.setAttribute( 'role', 'region' );
+	stage.setAttribute(
+		'aria-label',
+		fill( labels.region || '%s', settings.title )
+	);
+	say( stage, '' );
+}
+
+// The loader's contract: resolves when the viewer has settled, and never rejects.
+export async function open( figure, data ) {
+	let parts;
+	try {
+		parts = await loadLibrary( data );
+		await addStyle( figure.ownerDocument, data );
+	} catch {
+		fail(
+			figure,
+			'error-library',
+			data.labels && data.labels.errorLibrary
+		);
+		return;
+	}
+	try {
+		await show( figure, data, parts );
+	} catch ( error ) {
+		const password = error && error.name === 'PasswordException';
+		fail(
+			figure,
+			password ? 'error-password' : 'error-load',
+			data.labels &&
+				( password ? data.labels.errorPassword : data.labels.errorLoad )
+		);
+	}
+}

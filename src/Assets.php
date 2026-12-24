@@ -173,6 +173,8 @@ final class Assets {
 			'errorLoad'      => __( 'This PDF could not be shown here. Open it with the link below.', 'performant-pdf-viewer' ),
 			/* translators: %s: the PDF's title. */
 			'region'         => __( 'PDF: %s', 'performant-pdf-viewer' ),
+			/* translators: %d: the page number (PDF.js's page landmark). */
+			'page'           => __( 'Page %d', 'performant-pdf-viewer' ),
 		);
 
 		/**
