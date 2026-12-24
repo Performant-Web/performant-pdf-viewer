@@ -41,7 +41,10 @@ function fill( text, value ) {
 
 let libraryPromise = null;
 let workerPromise = null;
-let styleDone = null;
+// One stylesheet link per document: the page's, and the block editor's canvas iframe (SPEC §15.5).
+const styleDone = new WeakMap();
+// What close() needs for each open figure.
+const opened = new WeakMap();
 
 const GLOBALS = globalThis;
 
@@ -90,17 +93,20 @@ function loadLibrary( data ) {
 }
 
 function addStyle( document, data ) {
-	styleDone =
-		styleDone ||
-		new Promise( ( resolve ) => {
-			const link = document.createElement( 'link' );
-			link.rel = 'stylesheet';
-			link.href = urlOf( data, 'viewerCss' );
-			link.addEventListener( 'load', resolve );
-			link.addEventListener( 'error', resolve );
-			document.head.appendChild( link );
-		} );
-	return styleDone;
+	if ( ! styleDone.has( document ) ) {
+		styleDone.set(
+			document,
+			new Promise( ( resolve ) => {
+				const link = document.createElement( 'link' );
+				link.rel = 'stylesheet';
+				link.href = urlOf( data, 'viewerCss' );
+				link.addEventListener( 'load', resolve );
+				link.addEventListener( 'error', resolve );
+				document.head.appendChild( link );
+			} )
+		);
+	}
+	return styleDone.get( document );
 }
 
 // Another copy's worker code on the page (`globalThis.pdfjsWorker.WorkerMessageHandler`) would make PDF.js run
@@ -288,7 +294,7 @@ async function show( figure, data, parts ) {
 	eventBus.on( 'textlayerrendered', ( { source } ) => {
 		source.textLayer?.div?.removeAttribute( 'tabindex' );
 	} );
-	new GLOBALS.ResizeObserver( () => {
+	const observer = new GLOBALS.ResizeObserver( () => {
 		const value = viewer.currentScaleValue;
 		if (
 			viewer.pdfDocument &&
@@ -296,7 +302,13 @@ async function show( figure, data, parts ) {
 		) {
 			viewer.currentScaleValue = value;
 		}
-	} ).observe( stage );
+	} );
+	observer.observe( stage );
+	opened.set( figure, () => {
+		observer.disconnect();
+		viewer.cleanup();
+		task.destroy();
+	} );
 
 	viewer.setDocument( pdf );
 	linkService.setDocument( pdf, null );
@@ -353,5 +365,18 @@ export async function open( figure, data ) {
 			data.labels &&
 				( password ? data.labels.errorPassword : data.labels.errorLoad )
 		);
+	}
+}
+
+// Ends one viewer: stops its observer and frees its document (the block editor's preview, SPEC §15.5).
+export function close( figure ) {
+	const end = opened.get( figure );
+	opened.delete( figure );
+	if ( end ) {
+		try {
+			end();
+		} catch {
+			// The figure is being thrown away; a failed cleanup changes nothing for the visitor.
+		}
 	}
 }

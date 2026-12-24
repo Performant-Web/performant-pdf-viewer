@@ -170,6 +170,8 @@ class BlockTest extends WP_UnitTestCase {
 		$this->assertSame( ViewerSettings::site_defaults(), $data['defaults'] );
 		$this->assertSame( wp_parse_url( home_url(), PHP_URL_HOST ), $data['siteHost'] );
 		$this->assertArrayHasKey( 'sitePort', $data );
+		$this->assertEquals( Assets::module_data(), $data['loader'] );
+		$this->assertSame( 'perfpdf-viewer', WP_Block_Type_Registry::get_instance()->get_registered( 'performant/pdf-viewer' )->editor_style_handles[0] );
 
 		$handle = WP_Block_Type_Registry::get_instance()->get_registered( 'performant/pdf-viewer' )->editor_script_handles[0];
 		$before = wp_scripts()->get_data( $handle, 'before' );
