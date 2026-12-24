@@ -83,6 +83,12 @@ test( 'long-200.pdf, mixed.pdf', () => {
 	);
 } );
 
+test( 'one-page.pdf has 1 page, empty.pdf is 0 bytes', () => {
+	assert.equal( pages( 'one-page.pdf' ).length, 1 );
+	assert.match( latin( 'one-page.pdf' ), /\/Count 1\b/ );
+	assert.equal( read( 'empty.pdf' ).length, 0 );
+} );
+
 test( 'scanned-3.pdf: three pages, no text operators', () => {
 	const list = pages( 'scanned-3.pdf' );
 	assert.equal( list.length, 3 );

@@ -208,6 +208,8 @@ export function makeAll( out, withBig = false ) {
 		'text-12.pdf': t12,
 		'long-200.pdf': document( 200, { lines: ( n ) => [ `Page ${ n }` ] } ).build(),
 		'scanned-3.pdf': scanned(),
+		'one-page.pdf': document( 1, { lines: () => [ 'Page 1' ] } ).build(),
+		'empty.pdf': Buffer.alloc( 0 ),
 		'mixed.pdf': document( 3, { lines: ( n ) => [ `Page ${ n }` ], box: ( n ) => ( n === 2 ? [ 842, 595 ] : A4 ) } ).build(),
 		'password.pdf': password(),
 		'broken.pdf': t12.subarray( 0, Math.floor( t12.length / 2 ) ),
