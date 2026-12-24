@@ -1,0 +1,90 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { labPdf, noFullscreen } from './utils/pdf-lab';
+
+// F5: Full screen, the fill-the-window fallback and the phone canvas cap.
+async function open( page: any, requestUtils: any, file: string ) {
+	const pdf = await labPdf( requestUtils, file );
+	const post = await requestUtils.rest( {
+		method: 'POST',
+		path: '/wp/v2/pages',
+		data: { status: 'publish', title: 'Phones', content: `[performant_pdf_viewer id="${ pdf.id }"]` },
+	} );
+	await page.goto( post.link, { waitUntil: 'domcontentloaded' } );
+	await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
+	await expect( page.locator( 'figure.perfpdf[data-perfpdf-state="ready"]' ) ).toBeVisible( { timeout: 30_000 } );
+	return page.locator( 'figure.perfpdf' );
+}
+
+test.describe( 'Full screen and phones', () => {
+	test( 'chrome: Full screen and Escape', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await open( page, requestUtils, 'report.pdf' );
+		const button = page.getByRole( 'button', { name: 'Full screen' } );
+		await button.click();
+		await expect.poll( () => page.evaluate( () => document.fullscreenElement?.classList.contains( 'perfpdf' ) ) ).toBe( true );
+		const exit = page.getByRole( 'button', { name: 'Exit full screen' } );
+		await expect( exit ).toHaveAttribute( 'aria-pressed', 'true' );
+		await page.evaluate( () => document.exitFullscreen() );
+		await expect.poll( () => page.evaluate( () => document.fullscreenElement === null ) ).toBe( true );
+		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toHaveAttribute( 'aria-pressed', 'false' );
+		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toBeFocused();
+	} );
+
+	test( '@android fill the window', async ( { page, requestUtils } ) => {
+		await noFullscreen( page );
+		const figure = await open( page, requestUtils, 'text-12.pdf' );
+		await page.getByRole( 'button', { name: 'Full screen' } ).click();
+		await expect( figure ).toHaveClass( /perfpdf--fill/ );
+		const box = ( await figure.boundingBox() )!;
+		const view = page.viewportSize()!;
+		expect( box.width ).toBeGreaterThanOrEqual( view.width - 1 );
+		expect( box.height ).toBeGreaterThanOrEqual( view.height - 100 );
+		const before = await page.evaluate( () => window.scrollY );
+		await page.mouse.wheel( 0, 400 );
+		expect( await page.evaluate( () => window.scrollY ) ).toBe( before );
+
+		// Tab from the last control returns to the first.
+		const first = await figure.evaluate( ( el ) => ( el.querySelector( 'button:not([disabled]), input, select' ) as HTMLElement ).className );
+		await figure.evaluate( ( el ) => {
+			const items = Array.from( el.querySelectorAll< HTMLElement >( 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]' ) ).filter( ( i ) => i.getClientRects().length );
+			items[ items.length - 1 ].focus();
+		} );
+		await page.keyboard.press( 'Tab' );
+		expect( await page.evaluate( () => document.activeElement?.className ) ).toBe( first );
+
+		// Escape in the search field clears it first, then leaves.
+		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
+		if ( ! ( await field.isVisible() ) ) {
+			await page.getByRole( 'button', { name: 'Search', exact: true } ).click();
+		}
+		await field.fill( 'lighthouse' );
+		await field.press( 'Escape' );
+		await expect( field ).toHaveValue( '' );
+		await expect( figure ).toHaveClass( /perfpdf--fill/ );
+		await field.press( 'Escape' );
+		await expect( figure ).not.toHaveClass( /perfpdf--fill/ );
+		await page.getByRole( 'button', { name: 'Full screen' } ).click();
+		await page.getByRole( 'button', { name: 'Exit full screen' } ).click();
+		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toBeFocused();
+	} );
+
+	test( '@android long-200.pdf keeps canvases small and few', async ( { page, requestUtils } ) => {
+		const figure = await open( page, requestUtils, 'long-200.pdf' );
+		const sample = () =>
+			figure.evaluate( ( el ) => {
+				const canvases = Array.from( el.querySelectorAll( 'canvas' ) );
+				return { count: canvases.length, biggest: Math.max( 0, ...canvases.map( ( c ) => c.width * c.height ) ) };
+			} );
+		const field = page.getByRole( 'textbox', { name: 'Page number' } );
+		for ( const n of [ 1, 25, 50, 100, 150, 199, 200 ] ) {
+			await field.fill( String( n ) );
+			await field.press( 'Enter' );
+			await page.waitForTimeout( 400 );
+			const { count, biggest } = await sample();
+			expect( biggest ).toBeLessThanOrEqual( 4194304 );
+			// PDF.js keeps max( 10, 2 x visible + 1 ) pages drawn (SPEC §15.2).
+			expect( count ).toBeLessThanOrEqual( 10 );
+		}
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+	} );
+} );

@@ -94,9 +94,10 @@ final class Assets {
 		return array(
 			'base'       => plugins_url( 'assets/', PERFPDF_FILE ),
 			'modules'    => array(
-				'viewer'  => 'viewer.js?ver=' . PERFPDF_VERSION,
-				'toolbar' => 'toolbar.js?ver=' . PERFPDF_VERSION,
-				'print'   => 'print.js?ver=' . PERFPDF_VERSION,
+				'viewer'     => 'viewer.js?ver=' . PERFPDF_VERSION,
+				'toolbar'    => 'toolbar.js?ver=' . PERFPDF_VERSION,
+				'print'      => 'print.js?ver=' . PERFPDF_VERSION,
+				'fullscreen' => 'fullscreen.js?ver=' . PERFPDF_VERSION,
 			),
 			'pdfjs'      => (object) $pdfjs,
 			'folders'    => (object) $folders,
@@ -217,6 +218,8 @@ final class Assets {
 			'noMatches'      => __( 'No matches', 'performant-pdf-viewer' ),
 			'download'       => __( 'Download the PDF', 'performant-pdf-viewer' ),
 			'print'          => __( 'Print the PDF', 'performant-pdf-viewer' ),
+			'fullScreen'     => __( 'Full screen', 'performant-pdf-viewer' ),
+			'exitFullScreen' => __( 'Exit full screen', 'performant-pdf-viewer' ),
 			'printBlocked'   => __( 'Open the PDF with the link below to print it.', 'performant-pdf-viewer' ),
 		);
 

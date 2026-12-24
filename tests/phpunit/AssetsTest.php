@@ -113,7 +113,8 @@ class AssetsTest extends WP_UnitTestCase {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
 		$this->assertSame( 'print.js?ver=' . PERFPDF_VERSION, $data['modules']['print'] );
-		foreach ( array( 'download', 'print', 'printBlocked' ) as $key ) {
+		$this->assertSame( 'fullscreen.js?ver=' . PERFPDF_VERSION, $data['modules']['fullscreen'] );
+		foreach ( array( 'download', 'print', 'printBlocked', 'fullScreen', 'exitFullScreen' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
 		$this->assertLessThan( 2048, strlen( wp_json_encode( $data ) ) );

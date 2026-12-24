@@ -179,6 +179,13 @@ function makeL10n( labels, document ) {
 // PDF.js's ScrollMode.PAGE.
 const SCROLL_MODE_PAGE = 3;
 
+// On a touch or small screen, checked when the viewer opens, a page's canvas is capped (2048 x 2048) and scaled up.
+export function canvasCap( env ) {
+	const small = Math.min( env.screen.width, env.screen.height ) < 768;
+	const touch = env.matchMedia( '(pointer: coarse)' ).matches;
+	return touch || small ? { maxCanvasPixels: 4194304 } : {};
+}
+
 // ---- One viewer ----
 
 function say( stage, text ) {
@@ -262,6 +269,7 @@ async function show( figure, data, parts ) {
 		textLayerMode: 1,
 		annotationMode: lib.AnnotationMode.ENABLE,
 		scriptingManager: null,
+		...canvasCap( GLOBALS ),
 	} );
 	linkService.setViewer( viewer );
 
@@ -307,6 +315,8 @@ async function show( figure, data, parts ) {
 			printModule: data.base + ( data.modules.print || 'print.js' ),
 			download: settings.download !== false,
 			print: settings.print !== false,
+			fullscreenModule:
+				data.base + ( data.modules.fullscreen || 'fullscreen.js' ),
 		}
 	);
 
