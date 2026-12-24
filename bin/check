@@ -327,7 +327,7 @@ check_plugin_check() {
 		D=$P/performant-pdf-viewer-dist
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		rm -rf "$D" && mkdir -p "$D"
-		# A leading slash anchors an entry at the plugin folder (as rsync reads it), so "/vendor" leaves out Composer's folder and keeps assets/vendor/.
+		# A leading slash anchors an entry at the plugin folder (as rsync reads it), so the entry /vendor leaves out the Composer folder and keeps assets/vendor/. No quotes here: this is inside a single-quoted script.
 		sed "s#^/#./#" .distignore > /tmp/perfpdf-distignore
 		tar -cf - --exclude-from=/tmp/perfpdf-distignore . | tar -C "$D" -xf -
 		chown -R www-data:www-data "$D"

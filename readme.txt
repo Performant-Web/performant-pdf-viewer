@@ -15,7 +15,7 @@ Performant PDF Viewer is in development and not yet released.
 
 == External services ==
 
-The plugin and the viewer contact no outside service. The PDF.js library, its worker and its fonts and character maps are files inside the plugin, served from your site. Nothing is loaded from another host.
+The plugin and the viewer contact no outside service. The viewer library, its worker and its fonts and character maps are files inside the plugin, served from your site. Nothing is loaded from another host.
 
 == Third-party library ==
 
