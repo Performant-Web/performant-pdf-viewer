@@ -1,10 +1,16 @@
 {
-	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry.",
+	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry. The five allowedHosts are text inside the bundled PDF.js files (XML namespaces, a link in a comment, test strings); nothing contacts them.",
 	"bannedTags": [
 		"pdf embedder",
 		"dearflip",
 		"embedpress",
 		"embed any document"
 	],
-	"allowedHosts": []
+	"allowedHosts": [
+		"github.com",
+		"foo.bar",
+		"ns.adobe.com",
+		"www.mozilla.org",
+		"www.xfa.org"
+	]
 }

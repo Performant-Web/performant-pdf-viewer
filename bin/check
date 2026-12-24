@@ -185,7 +185,7 @@ check_phpstan() { # check_phpstan [FILE...]
 check_eslint() {
 	local what="$*" errors warnings first
 	[ $# -eq 1 ] || what="$# files"
-	if [ -z "$(git ls-files -co --exclude-standard -- 'assets/*.js')" ]; then
+	if [ -z "$(git ls-files -co --exclude-standard -- 'assets/*.js' ':!assets/vendor')" ]; then
 		skip ESLint "no JavaScript yet"
 		return 0
 	fi
@@ -327,7 +327,9 @@ check_plugin_check() {
 		D=$P/performant-pdf-viewer-dist
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		rm -rf "$D" && mkdir -p "$D"
-		tar -cf - --exclude-from=.distignore . | tar -C "$D" -xf -
+		# A leading slash anchors an entry at the plugin folder (as rsync reads it), so the entry /vendor leaves out the Composer folder and keeps assets/vendor/. No quotes here: this is inside a single-quoted script.
+		sed "s#^/#./#" .distignore > /tmp/perfpdf-distignore
+		tar -cf - --exclude-from=/tmp/perfpdf-distignore . | tar -C "$D" -xf -
 		chown -R www-data:www-data "$D"
 		trap "w plugin deactivate plugin-check performant-pdf-viewer-dist $net --quiet 2>/dev/null; rm -rf $D; w plugin activate performant-pdf-viewer $net --quiet" EXIT
 		w plugin deactivate performant-pdf-viewer $net --quiet
@@ -424,6 +426,22 @@ check_block_build() {
 	fi
 }
 
+# vendor-sync (SPEC §9): assets/vendor/pdfjs/ is what the pinned pdfjs-dist holds. Until the dev
+# image carries the package (exit 2), the manifest's sizes and SHA-256 are checked instead.
+check_vendor_sync() {
+	local note=""
+	step vendor-sync vendor-sync.log "bin/update-pdfjs --check"
+	if [ "$STATUS" = 2 ]; then
+		step vendor-sync vendor-sync.log "bin/update-pdfjs --verify"
+		note=" (manifest only: pdfjs-dist isn't in this image)"
+	fi
+	if [ "$STATUS" = 0 ]; then
+		report PASS vendor-sync "$(tail -n1 "$LOGS/vendor-sync.log")$note" "$SECS"
+	else
+		report FAIL vendor-sync "$(tail -n1 "$LOGS/vendor-sync.log")" "$SECS"
+	fi
+}
+
 # --- Run -------------------------------------------------------------------------
 
 main() {
@@ -447,6 +465,7 @@ main() {
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
 		check_block_build
 		check_node_tests
+		check_vendor_sync
 		check_budget
 		check_plugin_check
 		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
@@ -462,6 +481,7 @@ main() {
 		if [ ${#lintable[@]} -gt 0 ]; then check_phpcs "${lintable[@]}"; else skip PHPCS "no changed PHP files"; fi
 		if [ ${#analysable[@]} -gt 0 ]; then check_phpstan "${analysable[@]}"; else skip PHPStan "no changed files in its paths"; fi
 		mapfile -t js < <(printf '%s\n' "${changed[@]}" | grep -E '^assets/[^/]+\.js$' || true)
+		if printf '%s\n' "${changed[@]}" | grep -qE '^(assets/vendor/|bin/update-pdfjs$|package\.json$)'; then check_vendor_sync; fi
 		if [ ${#js[@]} -gt 0 ]; then check_eslint "${js[@]}"; else skip ESLint "no changed JS files"; fi
 
 		if [ ${#php[@]} -eq 0 ]; then

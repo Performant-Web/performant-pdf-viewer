@@ -1,7 +1,7 @@
 // The loader (SPEC F4 steps 1 and 2): marks each waiting viewer, and loads viewer.js once one is near view.
 // Plain ES module, shipped as written. It makes no request but the viewer.js import, and keeps nothing.
 
-// One place for what the browser must have; the PDF.js bundling issue adds the pinned release's needs here (§15.1).
+// One place for what the browser must have: the loader's own needs and those of the pinned PDF.js build (§15.1).
 export const FEATURE_CHECKS = [
 	{
 		name: 'IntersectionObserver',
@@ -15,6 +15,14 @@ export const FEATURE_CHECKS = [
 	{
 		name: 'structuredClone',
 		test: ( win ) => typeof win.structuredClone === 'function',
+	},
+	{
+		name: 'ReadableStream',
+		test: ( win ) => typeof win.ReadableStream === 'function',
+	},
+	{
+		name: 'AbortController',
+		test: ( win ) => typeof win.AbortController === 'function',
 	},
 ];
 
