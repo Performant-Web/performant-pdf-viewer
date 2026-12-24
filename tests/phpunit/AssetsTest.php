@@ -174,4 +174,14 @@ class AssetsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Custom', $labels['errorLoad'] );
 		$this->assertSame( 'Loading the PDF…', $labels['loading'] );
 	}
+
+	public function test_no_label_carries_our_name() {
+		add_filter( 'perfpdf_labels', static fn( $labels ) => $labels );
+		$labels = Assets::labels();
+		$this->assertNotEmpty( $labels );
+		foreach ( $labels as $key => $text ) {
+			$this->assertIsString( $text, $key );
+			$this->assertStringNotContainsStringIgnoringCase( 'performant', $text, $key );
+		}
+	}
 }
