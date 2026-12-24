@@ -179,6 +179,54 @@
 	display: none;
 }
 
+.perfpdf__search {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25em;
+}
+
+.perfpdf__search-field {
+	min-block-size: 24px;
+	inline-size: 10em;
+	font: inherit;
+}
+
+.perfpdf__button--search::before {
+	inline-size: 0.6em;
+	block-size: 0.6em;
+	border-width: 2px;
+	border-radius: 50%;
+	translate: -60% -60%;
+}
+
+.perfpdf__button--search::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: 50%;
+	inset-block-start: 50%;
+	inline-size: 0.4em;
+	border-block-start: 2px solid currentColor;
+	translate: 0.1em 0.45em;
+	rotate: 45deg;
+}
+
+.perfpdf__button--previous-match::before {
+	rotate: -135deg;
+}
+
+.perfpdf__button--next-match::before {
+	rotate: 45deg;
+}
+
+/* Wide viewers show the Search button's field at once; narrow ones only after the button is pressed. */
+.perfpdf:not(.perfpdf--narrow) .perfpdf__button--search {
+	display: none;
+}
+
+.perfpdf--narrow:not(.perfpdf--search-open) .perfpdf__search {
+	display: none;
+}
+
 .perfpdf__toolbar :focus-visible,
 .perfpdf__pages:focus-visible {
 	outline: 2px solid var(--perfpdf-focus);
@@ -197,7 +245,8 @@
 @media (pointer: coarse) {
 	.perfpdf__button,
 	.perfpdf__page-field,
-	.perfpdf__zoom {
+	.perfpdf__zoom,
+	.perfpdf__search-field {
 		min-inline-size: 44px;
 		min-block-size: 44px;
 	}

@@ -194,6 +194,13 @@ final class Assets {
 			'zoom'           => __( 'Zoom', 'performant-pdf-viewer' ),
 			'fitWidth'       => __( 'Fit width', 'performant-pdf-viewer' ),
 			'fitPage'        => __( 'Fit page', 'performant-pdf-viewer' ),
+			'search'         => __( 'Search', 'performant-pdf-viewer' ),
+			'searchField'    => __( 'Search in this PDF', 'performant-pdf-viewer' ),
+			'previousMatch'  => __( 'Previous match', 'performant-pdf-viewer' ),
+			'nextMatch'      => __( 'Next match', 'performant-pdf-viewer' ),
+			/* translators: 1: the number of the current match, 2: the number of matches. */
+			'matchCount'     => __( '%1$d of %2$d', 'performant-pdf-viewer' ),
+			'noMatches'      => __( 'No matches', 'performant-pdf-viewer' ),
 		);
 
 		/**
