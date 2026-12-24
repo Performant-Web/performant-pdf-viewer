@@ -109,10 +109,24 @@ class AssetsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '?', implode( '', $folders ) );
 		$this->assertSame( 'viewer.js?ver=' . PERFPDF_VERSION, $data['modules']['viewer'] );
 		$this->assertSame( 'toolbar.js?ver=' . PERFPDF_VERSION, $data['modules']['toolbar'] );
-		foreach ( array( 'controls', 'pages', 'previousPage', 'nextPage', 'pageNumber', 'pageOf', 'pageAnnounce', 'pageRange', 'zoomOut', 'zoomIn', 'zoom', 'fitWidth', 'fitPage', 'search', 'searchField', 'previousMatch', 'nextMatch', 'matchCount', 'noMatches' ) as $key ) {
+		foreach ( array( 'controls', 'pages', 'previousPage', 'nextPage', 'pageNumber', 'pageOf', 'pageAnnounce', 'pageRange', 'zoomOut', 'zoomIn', 'zoom', 'fitWidth', 'fitPage', 'search', 'searchField', 'previousMatch', 'nextMatch', 'matchCount', 'noMatches', 'download', 'print', 'printBlocked' ) as $key ) {
+			$this->assertNotEmpty( $data['labels'][ $key ], $key );
+		}
+		$this->assertSame( 'print.js?ver=' . PERFPDF_VERSION, $data['modules']['print'] );
+		foreach ( array( 'download', 'print', 'printBlocked' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
 		$this->assertLessThan( 2048, strlen( wp_json_encode( $data ) ) );
+	}
+
+	public function test_link_target_is_new_unless_the_filter_says_same() {
+		$this->assertSame( 'new', Assets::module_data()['linkTarget'] );
+		add_filter( 'perfpdf_external_link_target', static fn() => 'same' );
+		$this->assertSame( 'same', Assets::module_data()['linkTarget'] );
+		remove_all_filters( 'perfpdf_external_link_target' );
+		add_filter( 'perfpdf_external_link_target', static fn() => 'other' );
+		$this->assertSame( 'new', Assets::module_data()['linkTarget'] );
+		remove_all_filters( 'perfpdf_external_link_target' );
 	}
 
 	public function test_missing_manifest_gives_empty_objects() {

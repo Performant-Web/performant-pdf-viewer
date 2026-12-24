@@ -57,7 +57,7 @@ function make( document, tag, attributes = {}, text ) {
 }
 
 // viewer: { pdfViewer, eventBus, pages (the scroll container), count }.
-export function buildToolbar( figure, viewer, labels ) {
+export function buildToolbar( figure, viewer, labels, options = {} ) {
 	const document = figure.ownerDocument;
 	const stage = figure.querySelector( '.perfpdf__stage' );
 	const { pdfViewer, eventBus, pages, count } = viewer;
@@ -197,17 +197,13 @@ export function buildToolbar( figure, viewer, labels ) {
 	} ).observe( bar );
 	sync();
 
-	addSearch( {
-		document,
-		eventBus,
-		labels,
-		announce,
-		figure,
-		add: ( name, element ) => {
-			controls.set( name, element );
-			bar.appendChild( element );
-		},
-	} );
+	const add = ( name, element ) => {
+		controls.set( name, element );
+		bar.appendChild( element );
+	};
+	addSearch( { document, eventBus, labels, announce, figure, add } );
+
+	addFileControls( { document, labels, announce, options, add } );
 
 	return {
 		element: bar,
@@ -338,4 +334,30 @@ function addSearch( { document, eventBus, labels, announce, figure, add } ) {
 		setOpen( true );
 		field.focus();
 	} );
+}
+
+// ---- Download and Print (SPEC F5): in the table's order, after Search; absent when the viewer's setting is off ----
+
+function addFileControls( { document, labels, announce, options, add } ) {
+	if ( options.download && options.url ) {
+		const link = make( document, 'a', {
+			class: 'perfpdf__button perfpdf__button--download',
+			href: options.url,
+			download: '',
+			'aria-label': labels.download,
+		} );
+		add( 'download', link );
+	}
+	if ( options.print && options.url && options.printModule ) {
+		const print = make( document, 'button', {
+			type: 'button',
+			class: 'perfpdf__button perfpdf__button--print',
+			'aria-label': labels.print,
+		} );
+		print.addEventListener( 'click', async () => {
+			const { printPdf } = await import( options.printModule );
+			printPdf( options.url, () => announce( labels.printBlocked ) );
+		} );
+		add( 'print', print );
+	}
 }
