@@ -215,15 +215,29 @@ class MarkupTest extends WP_UnitTestCase {
 	public function test_nothing_of_ours_on_the_visitors_page() {
 		$id  = $this->pdf();
 		$url = wp_get_attachment_url( $id );
-		foreach ( array( 'waiting', 'link-only' ) as $state ) {
+		foreach ( array( 'waiting', 'link-only', 'other-host' ) as $state ) {
 			Markup::reset();
+			wp_set_current_user( 0 );
 			add_filter( 'perfpdf_max_viewers', 'link-only' === $state ? '__return_zero' : '__return_true' );
+			if ( 'other-host' === $state ) {
+				add_filter(
+					'upload_dir',
+					static function ( $dirs ) {
+						$dirs['baseurl'] = 'http://cdn.example.test/uploads';
+						return $dirs;
+					}
+				);
+			}
 			$out = Markup::render( $id, array() );
 			remove_all_filters( 'perfpdf_max_viewers' );
+			remove_all_filters( 'upload_dir' );
+			$this->assertStringContainsString( 'data-perfpdf-state="' . $state . '"', $out );
 			$this->assertStringNotContainsStringIgnoringCase( 'performant', wp_strip_all_tags( $out ) );
 			preg_match_all( '/href="([^"]*)"/', $out, $m );
+			$this->assertNotEmpty( $m[1] );
 			foreach ( $m[1] as $href ) {
-				$this->assertSame( set_url_scheme( $url ), $href );
+				$expected = 'other-host' === $state ? 'http://cdn.example.test/uploads/' : set_url_scheme( $url );
+				$this->assertStringStartsWith( $expected, $href );
 			}
 		}
 	}

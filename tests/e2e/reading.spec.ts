@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { labPdf, interceptExternal, pdfViewerEnabled, stubPrint, recordedPrints } from './utils/pdf-lab';
+import { labPdf, logs, interceptExternal, pdfViewerEnabled, stubPrint, recordedPrints } from './utils/pdf-lab';
 import { testsCli } from './utils/debug-log';
 
 // F5: the pages and zoom controls, the page layout, the phone layout and right-to-left.
@@ -92,6 +92,45 @@ test.describe( 'Reading', () => {
 		await field.press( 'Escape' );
 		await expect( field ).toHaveValue( '' );
 		await expect( result ).toHaveText( '' );
+	} );
+
+	test( 'chrome: reading leaves no storage, no write requests and no name of ours', async ( { page, requestUtils, context }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		const url = await link( requestUtils );
+		await context.clearCookies();
+		await page.setViewportSize( { width: 1200, height: 900 } );
+		const log = logs( page );
+		await ready( page, url );
+		const loaded = log.requests.length;
+		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
+		await field.fill( 'lighthouse' );
+		await field.press( 'Enter' );
+		await expect( page.locator( '.perfpdf__search-result' ) ).toHaveText( /of 3$/ );
+		await page.getByRole( 'button', { name: 'Zoom in' } ).click();
+		await page.getByRole( 'button', { name: 'Full screen' } ).click();
+		await expect.poll( () => page.evaluate( () => !! document.fullscreenElement ) ).toBe( true );
+		await page.getByRole( 'button', { name: 'Exit full screen' } ).click();
+		await expect.poll( () => page.evaluate( () => !! document.fullscreenElement ) ).toBe( false );
+
+		const storage = await log.storage();
+		// WordPress core's emoji detection writes this one key; it is not ours.
+		storage.sessionStorage = storage.sessionStorage.filter( ( k ) => k !== 'wpEmojiSettingsSupports' );
+		expect( storage ).toEqual( { cookies: [], localStorage: [], sessionStorage: [], indexedDB: [] } );
+		const siteHost = new URL( url ).host;
+		for ( const r of log.requests.slice( loaded ).filter( ( q ) => /^https?:/.test( q.url ) ) ) {
+			expect( r.method, r.url ).toBe( 'GET' );
+			expect( r.host, r.url ).toBe( siteHost );
+		}
+
+		const figure = page.locator( 'figure.perfpdf' );
+		expect( ( await figure.innerText() ).toLowerCase() ).not.toContain( 'performant' );
+		const file = JSON.parse( ( await figure.getAttribute( 'data-perfpdf' ) )! ).url;
+		// Links drawn inside the pages belong to the PDF, not to us.
+		const hrefs = await figure.locator( 'a[href]:not(.page a)' ).evaluateAll( ( as ) => as.map( ( a ) => a.getAttribute( 'href' ) ) );
+		expect( hrefs.length ).toBeGreaterThan( 0 );
+		for ( const href of hrefs ) {
+			expect( href ).toBe( file );
+		}
 	} );
 
 	test( 'chrome: search in a scanned PDF gives no matches', async ( { page, requestUtils }, info ) => {
