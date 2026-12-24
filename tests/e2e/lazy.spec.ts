@@ -2,12 +2,12 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { block, labPdf, logs } from './utils/pdf-lab';
 
 // F4 steps 1 and 2: nothing of PDF.js or the PDF loads until a viewer is near view.
-async function pageWith( requestUtils: any, before: string, after = '' ) {
-	const pdf = await labPdf( requestUtils, 'report.pdf' );
+async function pageWith( requestUtils: any, before: string, after = '', file = 'report.pdf', attrs = '' ) {
+	const pdf = await labPdf( requestUtils, file );
 	const post = await requestUtils.rest( {
 		method: 'POST',
 		path: '/wp/v2/pages',
-		data: { status: 'publish', title: 'Lazy', content: `${ before }[performant_pdf_viewer id="${ pdf.id }"]${ after }` },
+		data: { status: 'publish', title: 'Lazy', content: `${ before }[performant_pdf_viewer id="${ pdf.id }"${ attrs }]${ after }` },
 	} );
 	return post.link as string;
 }
@@ -45,6 +45,21 @@ test.describe( 'Lazy loading', () => {
 		expect( errors ).toEqual( [] );
 	} );
 
+	test( 'a hidden viewer reaches ready at Fit width once shown', async ( { page, requestUtils } ) => {
+		await page.goto( await pageWith( requestUtils, '<div id="box" style="display:none">', '</div>', 'text-12.pdf' ), { waitUntil: 'load' } );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveClass( /perfpdf--js/ );
+		await page.evaluate( () => ( document.getElementById( 'box' )!.style.display = 'block' ) );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		await expect
+			.poll( async () =>
+				page.evaluate( () => {
+					const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+					return Math.abs( ( area.querySelector( '.page' ) as HTMLElement ).getBoundingClientRect().width - area.clientWidth );
+				} )
+			)
+			.toBeLessThanOrEqual( 40.5 );
+	} );
+
 	test( 'a hidden viewer loads nothing until it is shown', async ( { page, requestUtils } ) => {
 		const errors: Error[] = [];
 		page.on( 'pageerror', ( e ) => errors.push( e ) );
@@ -57,5 +72,78 @@ test.describe( 'Lazy loading', () => {
 		await page.evaluate( () => ( document.getElementById( 'box' )!.style.display = 'block' ) );
 		await expect.poll( () => seen.requests.filter( ( r ) => r.url.includes( 'viewer.js' ) ).length ).toBeGreaterThan( 0 );
 		expect( errors ).toEqual( [] );
+	} );
+
+	test( 'report.pdf reaches ready from the site only', async ( { page, requestUtils } ) => {
+		const errors: Error[] = [];
+		page.on( 'pageerror', ( e ) => errors.push( e ) );
+		const seen = logs( page );
+		const link = await pageWith( requestUtils, `${ spacer }\n\n` );
+		await page.goto( link, { waitUntil: 'load' } );
+		await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		const ours = seen.requests.filter( ( r ) => /viewer\.js|assets\/vendor\/pdfjs\/|report\.pdf/.test( r.url ) );
+		expect( ours.length ).toBeGreaterThan( 4 );
+		expect( ours.every( ( r ) => r.host === new URL( link ).host ) ).toBe( true );
+		expect( errors ).toEqual( [] );
+	} );
+
+	test( 'two viewers request each PDF.js file once', async ( { page, requestUtils } ) => {
+		const second = await labPdf( requestUtils, 'text-12.pdf' );
+		const seen = logs( page );
+		const link = await pageWith( requestUtils, '', `[performant_pdf_viewer id="${ second.id }"]` );
+		await page.goto( link, { waitUntil: 'load' } );
+		const figures = page.locator( 'figure.perfpdf' );
+		await expect( figures ).toHaveCount( 2 );
+		await expect( figures.nth( 0 ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		await expect( figures.nth( 1 ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		for ( const part of [ 'viewer.js', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'pdf_viewer.mjs', 'pdf_viewer.css' ] ) {
+			const hits = seen.requests.filter( ( r ) => new URL( r.url ).pathname.endsWith( '/' + part ) );
+			expect( hits, part ).toHaveLength( 1 );
+			expect( hits[ 0 ].url, part ).toContain( '?ver=' );
+		}
+	} );
+
+	test( 'Fit width in a 1,000 pixel viewer', async ( { page, requestUtils } ) => {
+		const link = await pageWith( requestUtils, '<div style="width:1000px">', '</div>', 'text-12.pdf' );
+		await page.setViewportSize( { width: 1200, height: 900 } );
+		await page.goto( link, { waitUntil: 'load' } );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		await expect
+			.poll( async () =>
+				page.evaluate( () => {
+					const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+					const first = area.querySelector( '.page' ) as HTMLElement;
+					return Math.abs( first.getBoundingClientRect().width - area.clientWidth );
+				} )
+			)
+			.toBeLessThanOrEqual( 40.5 );
+	} );
+
+	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils } ) => {
+		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="5"' ), { waitUntil: 'load' } );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		const offset = ( n: number ) =>
+			page.evaluate( ( num ) => {
+				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+				const el = area?.querySelector( `.page[data-page-number="${ num }"]` ) as HTMLElement | null;
+				if ( ! area || ! el ) {
+					return 9999;
+				}
+				return el.getBoundingClientRect().top - area.getBoundingClientRect().top;
+			}, n );
+		await expect.poll( async () => Math.abs( await offset( 5 ) ) ).toBeLessThan( 10 );
+		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="40"' ), { waitUntil: 'load' } );
+		await expect.poll( async () => Math.abs( await offset( 12 ) ) ).toBeLessThan( 10 );
+	} );
+
+	test( 'a CJK PDF reaches ready with its cMap from the site', async ( { page, requestUtils } ) => {
+		const seen = logs( page );
+		const link = await pageWith( requestUtils, '', '', 'cjk.pdf' );
+		await page.goto( link, { waitUntil: 'load' } );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		const cmaps = seen.requests.filter( ( r ) => r.url.includes( '/cmaps/' ) );
+		expect( cmaps.length ).toBeGreaterThan( 0 );
+		expect( cmaps.every( ( r ) => r.host === new URL( link ).host ) ).toBe( true );
 	} );
 } );
