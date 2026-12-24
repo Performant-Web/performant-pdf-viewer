@@ -218,6 +218,26 @@
 	rotate: 45deg;
 }
 
+/* Download is a link and Print a button; both are drawn as a small arrow and a box. */
+.perfpdf__button--download {
+	display: inline-block;
+	box-sizing: border-box;
+	color: inherit;
+	text-decoration: none;
+}
+
+.perfpdf__button--download::before {
+	rotate: 45deg;
+	translate: -50% -70%;
+}
+
+.perfpdf__button--print::before {
+	inline-size: 0.8em;
+	block-size: 0.5em;
+	border-width: 2px;
+	translate: -50% -50%;
+}
+
 /* Wide viewers show the Search button's field at once; narrow ones only after the button is pressed. */
 .perfpdf:not(.perfpdf--narrow) .perfpdf__button--search {
 	display: none;

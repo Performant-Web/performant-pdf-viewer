@@ -1,5 +1,5 @@
 // The viewer (SPEC F4 steps 2 to 4): opens a PDF with our own bundled PDF.js and shows its pages at Fit width.
-// Plain ES module, shipped as written. Toolbar, links, search and print are milestone 2 (F5).
+// Plain ES module, shipped as written. The toolbar, search, download and print are in toolbar.js and print.js (F5).
 
 // ---- Pure helpers (unit tested) ----
 
@@ -243,7 +243,12 @@ async function show( figure, data, parts ) {
 
 	const l10n = makeL10n( labels, document );
 	const eventBus = new components.EventBus();
-	const linkService = new components.PDFLinkService( { eventBus } );
+	const linkService = new components.PDFLinkService( {
+		eventBus,
+		// PDF.js's LinkTarget: BLANK is 2, SELF is 1.
+		externalLinkTarget: data.linkTarget === 'same' ? 1 : 2,
+		externalLinkRel: 'noopener noreferrer',
+	} );
 	const findController = new components.PDFFindController( {
 		linkService,
 		eventBus,
@@ -296,7 +301,13 @@ async function show( figure, data, parts ) {
 		figure,
 		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages },
 		labels,
-		{ layout: settings.layout }
+		{
+			layout: settings.layout,
+			url: settings.url,
+			printModule: data.base + ( data.modules.print || 'print.js' ),
+			download: settings.download !== false,
+			print: settings.print !== false,
+		}
 	);
 
 	figure.setAttribute( 'data-perfpdf-state', 'ready' );

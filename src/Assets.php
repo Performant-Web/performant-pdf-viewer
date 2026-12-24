@@ -92,15 +92,29 @@ final class Assets {
 		list( $pdfjs, $folders ) = self::paths( self::manifest() );
 
 		return array(
-			'base'    => plugins_url( 'assets/', PERFPDF_FILE ),
-			'modules' => array(
+			'base'       => plugins_url( 'assets/', PERFPDF_FILE ),
+			'modules'    => array(
 				'viewer'  => 'viewer.js?ver=' . PERFPDF_VERSION,
 				'toolbar' => 'toolbar.js?ver=' . PERFPDF_VERSION,
+				'print'   => 'print.js?ver=' . PERFPDF_VERSION,
 			),
-			'pdfjs'   => (object) $pdfjs,
-			'folders' => (object) $folders,
-			'labels'  => self::labels(),
+			'pdfjs'      => (object) $pdfjs,
+			'folders'    => (object) $folders,
+			'labels'     => self::labels(),
+			'linkTarget' => self::link_target(),
 		);
+	}
+
+	/**
+	 * Where external links in the PDF open: `new` (default) or `same`. Any other filtered value is `new`.
+	 */
+	private static function link_target(): string {
+		/**
+		 * Filters where a link to a web address in the PDF opens: `new` (a new tab) or `same`.
+		 *
+		 * @param string $target `new` by default.
+		 */
+		return 'same' === apply_filters( 'perfpdf_external_link_target', 'new' ) ? 'same' : 'new';
 	}
 
 	/**
@@ -201,6 +215,9 @@ final class Assets {
 			/* translators: 1: the number of the current match, 2: the number of matches. */
 			'matchCount'     => __( '%1$d of %2$d', 'performant-pdf-viewer' ),
 			'noMatches'      => __( 'No matches', 'performant-pdf-viewer' ),
+			'download'       => __( 'Download the PDF', 'performant-pdf-viewer' ),
+			'print'          => __( 'Print the PDF', 'performant-pdf-viewer' ),
+			'printBlocked'   => __( 'Open the PDF with the link below to print it.', 'performant-pdf-viewer' ),
 		);
 
 		/**

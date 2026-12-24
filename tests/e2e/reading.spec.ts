@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { labPdf } from './utils/pdf-lab';
+import { labPdf, interceptExternal, pdfViewerEnabled, stubPrint, recordedPrints } from './utils/pdf-lab';
 import { testsCli } from './utils/debug-log';
 
 // F5: the pages and zoom controls, the page layout, the phone layout and right-to-left.
@@ -163,5 +163,63 @@ test.describe( 'Reading', () => {
 			expect( box.width ).toBeGreaterThanOrEqual( 44 );
 			expect( box.height ).toBeGreaterThanOrEqual( 44 );
 		}
+	} );
+} );
+
+test.describe( 'Links, Download and Print', () => {
+	test( 'chrome: links in the PDF', async ( { page, requestUtils, context }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await interceptExternal( context, 'localhost' );
+		await ready( page, await link( requestUtils ) );
+		await page.getByRole( 'textbox', { name: 'Page number' } ).fill( '3' );
+		await page.getByRole( 'textbox', { name: 'Page number' } ).press( 'Enter' );
+		const external = page.locator( '.page[data-page-number="3"] a[href="https://example.test/"]' );
+		await expect( external ).toHaveAttribute( 'rel', /noopener/, { timeout: 15_000 } );
+		await expect( external ).toHaveAttribute( 'rel', /noreferrer/ );
+		const popup = page.waitForEvent( 'popup' );
+		await external.click();
+		expect( ( await popup ).url() ).toBe( 'https://example.test/' );
+
+		await page.getByRole( 'textbox', { name: 'Page number' } ).fill( '1' );
+		await page.getByRole( 'textbox', { name: 'Page number' } ).press( 'Enter' );
+		await page.locator( '.page[data-page-number="1"] a[href^="#"], .page[data-page-number="1"] .linkAnnotation > a' ).first().click();
+		await expect( page.getByRole( 'textbox', { name: 'Page number' } ) ).toHaveValue( '7' );
+
+	} );
+
+	test( 'chrome: Download and Print controls', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
+		await ready( page, await link( requestUtils ) );
+		const download = page.getByRole( 'link', { name: 'Download the PDF' } );
+		await expect( download ).toHaveAttribute( 'href', pdf.url );
+		await expect( download ).toHaveAttribute( 'download', '' );
+		await expect( page.getByRole( 'button', { name: 'Print the PDF' } ) ).toBeVisible();
+
+		await ready( page, await link( requestUtils, 'download="no" print="no"' ) );
+		await expect( page.getByRole( 'link', { name: 'Download the PDF' } ) ).toHaveCount( 0 );
+		await expect( page.getByRole( 'button', { name: 'Print the PDF' } ) ).toHaveCount( 0 );
+		await expect( page.locator( '.perfpdf__link, figure.perfpdf > a' ).first() ).toBeVisible();
+	} );
+
+	test( 'chrome: Print with a built-in viewer uses a hidden frame', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
+		await pdfViewerEnabled( page, true );
+		await stubPrint( page );
+		await ready( page, await link( requestUtils ) );
+		await page.getByRole( 'button', { name: 'Print the PDF' } ).click();
+		await expect.poll( () => recordedPrints( page ) ).toHaveLength( 1 );
+		await expect( page.locator( 'iframe[aria-hidden="true"]' ) ).toHaveAttribute( 'src', pdf.url );
+	} );
+
+	test( 'chrome: Print without a built-in viewer opens a new page', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
+		await pdfViewerEnabled( page, false );
+		await ready( page, await link( requestUtils ) );
+		const popup = page.waitForEvent( 'popup' );
+		await page.getByRole( 'button', { name: 'Print the PDF' } ).click();
+		expect( ( await popup ).url() ).toContain( new URL( pdf.url ).pathname );
 	} );
 } );
