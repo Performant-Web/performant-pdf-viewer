@@ -50,7 +50,9 @@ test.describe( 'Lazy loading', () => {
 		page.on( 'pageerror', ( e ) => errors.push( e ) );
 		const seen = logs( page );
 		await page.goto( await pageWith( requestUtils, '<div id="box" style="display:none">', '</div>' ), { waitUntil: 'load' } );
-		await page.waitForTimeout( 500 );
+		// The loader has run once it marks the figure; two frames then let the observer deliver its first callback.
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveClass( /perfpdf--js/ );
+		await page.evaluate( () => new Promise( ( r ) => requestAnimationFrame( () => requestAnimationFrame( r ) ) ) );
 		expect( seen.requests.filter( ( r ) => r.url.includes( 'viewer.js' ) ) ).toHaveLength( 0 );
 		await page.evaluate( () => ( document.getElementById( 'box' )!.style.display = 'block' ) );
 		await expect.poll( () => seen.requests.filter( ( r ) => r.url.includes( 'viewer.js' ) ).length ).toBeGreaterThan( 0 );
