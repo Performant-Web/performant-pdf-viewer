@@ -74,6 +74,7 @@ No. To show a PDF, a visitor's browser receives the whole file, so a viewer can'
 * `wp performant-pdf status` for the shell: the status lines as a table or JSON, with exit codes 0, 1 and 2.
 * PDF Viewer block in the editor: choose a PDF from the Media Library, set layout, height, start page and the Download and Print buttons in the sidebar. The saved post holds a plain link to the file, so it still works if the plugin is turned off.
 * Shortcode `[performant_pdf_viewer id="..."]` with the block's settings.
+* Full screen button: the browser's full screen, or the viewer fills the window where that isn't available (phones); on phones and small screens a page's canvas is capped at 4,194,304 pixels.
 * A read-only Shortcode field in a PDF's attachment details in the Media Library, to copy from.
 * Status checks behind the settings screen's header (viewer files complete, Media Library and plugin files served from this site), a Performant PDF Viewer section in Tools → Site Health → Info, and the Copy diagnostics text, which holds no file names, titles or addresses.
 * Settings → PDF Viewer: the status header, the defaults (layout, height, Download and Print buttons), a box to keep settings when the plugin is deleted, and the Copy diagnostics text.

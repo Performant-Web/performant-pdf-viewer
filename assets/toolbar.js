@@ -204,6 +204,7 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 	addSearch( { document, eventBus, labels, announce, figure, add } );
 
 	addFileControls( { document, labels, announce, options, add } );
+	addFullscreen( { document, labels, figure, options, add } );
 
 	return {
 		element: bar,
@@ -321,6 +322,10 @@ function addSearch( { document, eventBus, labels, announce, figure, add } ) {
 			}
 		} else if ( event.key === 'Escape' ) {
 			const empty = ! field.value;
+			if ( ! empty ) {
+				// Tells Full screen's Escape that this one only cleared the search.
+				event.preventDefault();
+			}
 			clear();
 			if ( empty && figure.classList.contains( 'perfpdf--narrow' ) ) {
 				setOpen( false );
@@ -360,4 +365,35 @@ function addFileControls( { document, labels, announce, options, add } ) {
 		} );
 		add( 'print', print );
 	}
+}
+
+// ---- Full screen (SPEC F5): last in the table's order; fullscreen.js is loaded on the first press ----
+
+function addFullscreen( { document, labels, figure, options, add } ) {
+	if ( ! options.fullscreenModule ) {
+		return;
+	}
+	const button = make( document, 'button', {
+		type: 'button',
+		class: 'perfpdf__button perfpdf__button--fullscreen',
+		'aria-label': labels.fullScreen,
+		'aria-pressed': 'false',
+		'data-label-off': labels.fullScreen,
+		'data-label-on': labels.exitFullScreen,
+	} );
+	let api = null;
+	let loading = false;
+	button.addEventListener( 'click', async () => {
+		if ( api ) {
+			api.toggle();
+		} else if ( ! loading ) {
+			loading = true;
+			const { createFullscreen } = await import(
+				options.fullscreenModule
+			);
+			api = createFullscreen( figure, button );
+			api.toggle();
+		}
+	} );
+	add( 'fullscreen', button );
 }

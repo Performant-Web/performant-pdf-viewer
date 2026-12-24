@@ -17,7 +17,7 @@ test( 'loader.js is 2 KB or less gzipped', () => {
 	assert.ok( size <= 2048, `loader.js is ${ size } bytes gzipped` );
 } );
 
-test( 'viewer.js, toolbar.js and print.js are 16 KB or less gzipped together', () => {
-	const size = [ 'viewer.js', 'toolbar.js', 'print.js' ].reduce( ( sum, name ) => sum + gzipped( '../../assets/' + name ), 0 );
+test( 'viewer.js, toolbar.js, print.js and fullscreen.js are 16 KB or less gzipped together', () => {
+	const size = [ 'viewer.js', 'toolbar.js', 'print.js', 'fullscreen.js' ].reduce( ( sum, name ) => sum + gzipped( '../../assets/' + name ), 0 );
 	assert.ok( size <= 16384, `the modules are ${ size } bytes gzipped` );
 } );
