@@ -10,7 +10,7 @@ import {
 import { PanelBody, SelectControl, TextControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
-import { heightAllowed, linkText } from './values';
+import { heightAllowed, linkText, sizeInBytes } from './values';
 import Preview, { effectiveSettings } from './preview';
 
 const TYPES = [ 'application/pdf' ];
@@ -183,7 +183,7 @@ export default function Edit( { attributes, setAttributes } ) {
 			return;
 		}
 		const url_ = item.source_url || item.url;
-		const bytes = item.media_details?.filesize;
+		const bytes = sizeInBytes( item );
 		const filename = ( url_ || '' ).split( '/' ).pop();
 		const title =
 			typeof item.title === 'object'

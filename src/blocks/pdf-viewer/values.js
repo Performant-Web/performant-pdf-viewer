@@ -22,6 +22,18 @@ export function sizeFormat( bytes ) {
 }
 
 /**
+ * The size in bytes of a chosen media item, in either shape the editor gets: the
+ * Media Library modal passes the admin-ajax attachment (filesizeInBytes), and the
+ * REST record that core-data returns has media_details.filesize (SPEC F1, #69).
+ *
+ * @param {Object} item The media item.
+ * @return {number|undefined} The size in bytes, when known.
+ */
+export function sizeInBytes( item ) {
+	return item.filesizeInBytes ?? item.media_details?.filesize;
+}
+
+/**
  * The link text of a chosen PDF: title or file name, then its type and size.
  *
  * @param {string}           title    The media item's title.

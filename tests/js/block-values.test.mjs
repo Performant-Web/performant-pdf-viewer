@@ -5,6 +5,7 @@ import {
 	sizeFormat,
 	linkText,
 	heightAllowed,
+	sizeInBytes,
 } from '../../src/blocks/pdf-viewer/values.js';
 
 test( 'sizeFormat matches size_format( $bytes, 1 )', () => {
@@ -37,4 +38,16 @@ test( 'heightAllowed follows normalise_height', () => {
 	for ( const bad of [ '199px', '120vh', '80.5vh', '80' ] ) {
 		assert.equal( heightAllowed( bad ), false, bad );
 	}
+} );
+
+test( 'sizeInBytes reads the size in both shapes: the Media Library modal (#69) and REST', () => {
+	// The modal passes the admin-ajax attachment (wp_prepare_attachment_for_js): no media_details.
+	assert.equal( sizeInBytes( { id: 7, filesizeInBytes: 1258291 } ), 1258291 );
+	// The REST shape (core-data getMedia) has media_details.filesize.
+	assert.equal( sizeInBytes( { id: 7, media_details: { filesize: 1258291 } } ), 1258291 );
+	assert.equal( sizeInBytes( { id: 7 } ), undefined );
+	assert.equal(
+		linkText( 'Annual report 2026', 'report.pdf', sizeInBytes( { id: 7, filesizeInBytes: 1258291 } ) ),
+		'Annual report 2026 (PDF, 1.2 MB)'
+	);
 } );
