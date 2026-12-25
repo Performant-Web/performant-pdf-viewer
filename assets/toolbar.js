@@ -224,6 +224,32 @@ const SEARCH_PAUSE = 250;
 const FIND_PENDING = 3;
 
 function addSearch( { document, eventBus, labels, announce, figure, add } ) {
+	const search = searchParts( document, labels, {
+		eventBus,
+		announce,
+		figure,
+	} );
+	add( 'searchButton', search.toggle );
+	add( 'search', search.wrap );
+	wireResults( search );
+	wireField( search );
+	wireToggle( search );
+}
+
+// The elements and the state the search pieces share: the timer and whether a search has been asked for.
+function searchParts( document, labels, { eventBus, announce, figure } ) {
+	return {
+		...searchElements( document, labels ),
+		labels,
+		eventBus,
+		announce,
+		figure,
+		timer: null,
+		spoken: false,
+	};
+}
+
+function searchElements( document, labels ) {
 	const wrap = make( document, 'span', { class: 'perfpdf__search' } );
 	const toggle = make( document, 'button', {
 		type: 'button',
@@ -251,93 +277,116 @@ function addSearch( { document, eventBus, labels, announce, figure, add } ) {
 	[ field, before, after, result ].forEach( ( el ) =>
 		wrap.appendChild( el )
 	);
-	add( 'searchButton', toggle );
-	add( 'search', wrap );
 
-	let timer = null;
-	let spoken = false;
-	const find = ( type, backwards = false ) => {
-		spoken = true;
-		eventBus.dispatch( 'find', {
-			source: wrap,
-			type,
-			query: field.value,
-			caseSensitive: false,
-			matchDiacritics: false,
-			entireWord: false,
-			highlightAll: true,
-			findPrevious: backwards,
-		} );
-	};
-	const clear = () => {
-		clearTimeout( timer );
-		spoken = false;
-		field.value = '';
-		result.textContent = '';
-		before.disabled = true;
-		after.disabled = true;
-		eventBus.dispatch( 'findbarclose', { source: wrap } );
-	};
-	const setOpen = ( open ) => {
-		figure.classList.toggle( 'perfpdf--search-open', open );
-		toggle.setAttribute( 'aria-expanded', String( open ) );
-	};
+	return { wrap, toggle, field, before, after, result };
+}
 
-	const show = ( matchesCount ) => {
-		if ( ! spoken || ! field.value ) {
-			return;
-		}
-		const text = matchText( matchesCount, labels );
-		before.disabled = ! matchesCount.total;
-		after.disabled = ! matchesCount.total;
-		if ( text !== result.textContent ) {
-			result.textContent = text;
-			announce( text );
-		}
-	};
-	eventBus.on( 'updatefindmatchescount', ( { matchesCount } ) =>
-		show( matchesCount )
-	);
-	eventBus.on( 'updatefindcontrolstate', ( { matchesCount, state } ) => {
-		if ( state !== FIND_PENDING ) {
-			show( matchesCount );
-		}
+// Asks PDF.js's find controller for a match; the query is only the field's text, nothing is stored (SPEC §6.3).
+function find( search, type, backwards = false ) {
+	search.spoken = true;
+	search.eventBus.dispatch( 'find', {
+		source: search.wrap,
+		type,
+		query: search.field.value,
+		caseSensitive: false,
+		matchDiacritics: false,
+		entireWord: false,
+		highlightAll: true,
+		findPrevious: backwards,
 	} );
+}
 
+function clearSearch( search ) {
+	clearTimeout( search.timer );
+	search.spoken = false;
+	search.field.value = '';
+	search.result.textContent = '';
+	search.before.disabled = true;
+	search.after.disabled = true;
+	search.eventBus.dispatch( 'findbarclose', { source: search.wrap } );
+}
+
+function setOpen( search, open ) {
+	search.figure.classList.toggle( 'perfpdf--search-open', open );
+	search.toggle.setAttribute( 'aria-expanded', String( open ) );
+}
+
+// Shows "{i} of {n}" or "No matches", and announces it only when the text changes.
+function showResult( search, matchesCount ) {
+	if ( ! search.spoken || ! search.field.value ) {
+		return;
+	}
+	const text = matchText( matchesCount, search.labels );
+	search.before.disabled = ! matchesCount.total;
+	search.after.disabled = ! matchesCount.total;
+	if ( text !== search.result.textContent ) {
+		search.result.textContent = text;
+		search.announce( text );
+	}
+}
+
+function wireResults( search ) {
+	search.eventBus.on( 'updatefindmatchescount', ( { matchesCount } ) =>
+		showResult( search, matchesCount )
+	);
+	// While PDF.js is still searching, the count is not final yet, so wait for the next update.
+	search.eventBus.on(
+		'updatefindcontrolstate',
+		( { matchesCount, state } ) => {
+			if ( state !== FIND_PENDING ) {
+				showResult( search, matchesCount );
+			}
+		}
+	);
+}
+
+function wireField( search ) {
+	const { field, before, after } = search;
 	field.addEventListener( 'input', () => {
-		clearTimeout( timer );
+		clearTimeout( search.timer );
 		if ( ! field.value ) {
-			clear();
+			clearSearch( search );
 			return;
 		}
 		// 'again' searches at once; the pause is ours, so PDF.js's own delay is not added.
-		timer = setTimeout( () => find( 'again' ), SEARCH_PAUSE );
+		search.timer = setTimeout(
+			() => find( search, 'again' ),
+			SEARCH_PAUSE
+		);
 	} );
 	field.addEventListener( 'keydown', ( event ) => {
 		if ( event.key === 'Enter' ) {
 			event.preventDefault();
 			if ( field.value ) {
-				clearTimeout( timer );
-				find( 'again', event.shiftKey );
+				clearTimeout( search.timer );
+				find( search, 'again', event.shiftKey );
 			}
 		} else if ( event.key === 'Escape' ) {
-			const empty = ! field.value;
-			if ( ! empty ) {
-				// Tells Full screen's Escape that this one only cleared the search.
-				event.preventDefault();
-			}
-			clear();
-			if ( empty && figure.classList.contains( 'perfpdf--narrow' ) ) {
-				setOpen( false );
-				toggle.focus();
-			}
+			onEscape( search, event );
 		}
 	} );
-	before.addEventListener( 'click', () => find( 'again', true ) );
-	after.addEventListener( 'click', () => find( 'again' ) );
-	toggle.addEventListener( 'click', () => {
-		setOpen( true );
-		field.focus();
+	before.addEventListener( 'click', () => find( search, 'again', true ) );
+	after.addEventListener( 'click', () => find( search, 'again' ) );
+}
+
+// The first Escape clears the query; in the phone layout, an Escape in an empty field also closes the search.
+function onEscape( search, event ) {
+	const empty = ! search.field.value;
+	if ( ! empty ) {
+		// Tells Full screen's Escape that this one only cleared the search.
+		event.preventDefault();
+	}
+	clearSearch( search );
+	if ( empty && search.figure.classList.contains( 'perfpdf--narrow' ) ) {
+		setOpen( search, false );
+		search.toggle.focus();
+	}
+}
+
+function wireToggle( search ) {
+	search.toggle.addEventListener( 'click', () => {
+		setOpen( search, true );
+		search.field.focus();
 	} );
 }
 
