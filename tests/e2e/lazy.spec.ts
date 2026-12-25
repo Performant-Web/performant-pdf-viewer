@@ -66,6 +66,7 @@ test.describe( 'Lazy loading', () => {
 		const seen = logs( page );
 		await page.goto( await pageWith( requestUtils, '<div id="box" style="display:none">', '</div>' ), { waitUntil: 'load' } );
 		// The loader has run once it marks the figure; two frames then let the observer deliver its first callback.
+		// Shown able to fail: without the `isIntersecting` filter in loader.js a hidden stage imports at once and the request count below is 1.
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveClass( /perfpdf--js/ );
 		await page.evaluate( () => new Promise( ( r ) => requestAnimationFrame( () => requestAnimationFrame( r ) ) ) );
 		expect( seen.requests.filter( ( r ) => r.url.includes( 'viewer.js' ) ) ).toHaveLength( 0 );
