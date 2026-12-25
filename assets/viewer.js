@@ -194,6 +194,25 @@ export function canvasCap( env ) {
 
 // ---- One viewer ----
 
+/**
+ * Shrink the scale so the widest page known so far fits the pages area. PDF.js fits the current page
+ * (40 px less than the area); with lazy loading it knows a page's size only once it is drawn.
+ *
+ * @param {Object}  viewer The PDF.js page viewer.
+ * @param {Element} pages  The pages area.
+ */
+function fitWidest( viewer, pages ) {
+	let widest = 0;
+	for ( let i = 0; i < viewer.pagesCount; i++ ) {
+		widest = Math.max( widest, viewer.getPageView( i ).width );
+	}
+	// A little less than the area, so the widest page never touches the scrollbar.
+	const room = pages.clientWidth - 30;
+	if ( widest > room && room > 0 ) {
+		viewer.currentScale = ( viewer.currentScale * room ) / widest;
+	}
+}
+
 function say( stage, text ) {
 	let status = stage.querySelector( '[role="status"]' );
 	if ( ! status ) {
@@ -279,12 +298,32 @@ async function show( figure, data, parts ) {
 	} );
 	linkService.setViewer( viewer );
 
+	// One scale for every page: Fit width fits the widest page, not only the current one. This file keeps
+	// the choice itself, as the scale PDF.js reports back is a number once the widest page sets it.
+	let choice = 'page-width';
+	const zoom = {
+		get: () => choice,
+		set: ( value ) => {
+			choice = String( value );
+			viewer.currentScaleValue = choice;
+			if ( choice === 'page-width' ) {
+				fitWidest( viewer, pages );
+			}
+		},
+	};
+	// The autofetch is off, so a page's size is known once it is drawn: check each one.
+	eventBus.on( 'pagerendered', () => {
+		if ( choice === 'page-width' ) {
+			fitWidest( viewer, pages );
+		}
+	} );
+
 	// Fit width until the toolbar lets the visitor choose; a Fit choice is worked out again on a width change.
 	eventBus.on( 'pagesinit', () => {
 		if ( settings.layout === 'page' ) {
 			viewer.scrollMode = SCROLL_MODE_PAGE;
 		}
-		viewer.currentScaleValue = 'page-width';
+		zoom.set( 'page-width' );
 		for ( let i = 0; i < pdf.numPages; i++ ) {
 			l10n.translateOnce( viewer.getPageView( i ).div );
 		}
@@ -295,12 +334,11 @@ async function show( figure, data, parts ) {
 		source.textLayer?.div?.removeAttribute( 'tabindex' );
 	} );
 	const observer = new GLOBALS.ResizeObserver( () => {
-		const value = viewer.currentScaleValue;
 		if (
 			viewer.pdfDocument &&
-			( value === 'page-width' || value === 'page-fit' )
+			( choice === 'page-width' || choice === 'page-fit' )
 		) {
-			viewer.currentScaleValue = value;
+			zoom.set( choice );
 		}
 	} );
 	observer.observe( stage );
@@ -319,7 +357,7 @@ async function show( figure, data, parts ) {
 	);
 	toolbarModule.buildToolbar(
 		figure,
-		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages },
+		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages, zoom },
 		labels,
 		{
 			layout: settings.layout,

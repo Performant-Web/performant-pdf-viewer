@@ -50,19 +50,26 @@ test.describe( 'SPEC §12 edge cases', () => {
 
 	test( 'chrome: mixed.pdf landscape pages fit the width too', async ( { page, requestUtils }, info ) => {
 		test.skip( info.project.name !== 'chrome' );
-		// Known defect, filed as its own bug: Fit width uses page 1's scale for every page, so a landscape
-		// page is wider than the area (849 px in 640). test.fail() turns this red when the bug is fixed.
-		test.fail( true, 'Fit width ignores landscape pages (SPEC §12)' );
 		await page.setViewportSize( { width: 1000, height: 900 } );
 		await ready( page, await show( requestUtils, ( await labPdf( requestUtils, 'mixed.pdf' ) ).id ) );
 		const second = page.locator( '.page[data-page-number="2"]' );
 		await second.scrollIntoViewIfNeeded();
-		const area = await page.getByLabel( 'Pages' ).evaluate( ( el: HTMLElement ) => {
-			const style = getComputedStyle( el );
-			return el.clientWidth - parseFloat( style.paddingLeft ) - parseFloat( style.paddingRight );
-		} );
-		const widths = { page2: ( await second.boundingBox() )!.width, page1: ( await page.locator( '.page[data-page-number="1"]' ).boundingBox() )!.width, area };
-		expect( Math.abs( widths.page2 - area ), JSON.stringify( widths ) ).toBeLessThanOrEqual( 40 );
+		// Fit width is worked out again once PDF.js knows every page's size, so the widths are polled.
+		const fits = async () => {
+			const area = await page.getByLabel( 'Pages' ).evaluate( ( el: HTMLElement ) => {
+				const style = getComputedStyle( el );
+				return el.clientWidth - parseFloat( style.paddingLeft ) - parseFloat( style.paddingRight );
+			} );
+			const page1 = ( await page.locator( '.page[data-page-number="1"]' ).boundingBox() )!.width;
+			const page2 = ( await second.boundingBox() )!.width;
+			expect( Math.abs( page2 - area ), JSON.stringify( { page1, page2, area } ) ).toBeLessThanOrEqual( 40 );
+			expect( page1 ).toBeLessThanOrEqual( area );
+		};
+		await expect( fits ).toPass();
+		await expect( page.getByLabel( 'Zoom', { exact: true } ) ).toHaveValue( 'page-width' );
+		await page.setViewportSize( { width: 700, height: 900 } );
+		await expect( fits ).toPass();
+		await expect( page.getByLabel( 'Zoom', { exact: true } ) ).toHaveValue( 'page-width' );
 	} );
 
 	test( 'chrome: a 300-character title wraps and the region name holds it all', async ( { page, requestUtils }, info ) => {
