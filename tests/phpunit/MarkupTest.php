@@ -36,7 +36,7 @@ class MarkupTest extends WP_UnitTestCase {
 	public function tear_down() {
 		Markup::reset();
 		Assets::reset();
-		remove_all_filters( 'upload_dir' );
+		remove_filter( 'upload_dir', array( __CLASS__, 'cdn_upload_dir' ) );
 		remove_all_filters( 'perfpdf_max_viewers' );
 		remove_all_filters( 'query' );
 		wp_dequeue_style( 'perfpdf-viewer' );
@@ -118,15 +118,20 @@ class MarkupTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'perfpdf-note', Markup::render( 999999, array() ) );
 	}
 
+	/**
+	 * Points uploads at another host, as a CDN plugin does.
+	 *
+	 * @param array $dirs Upload directory data.
+	 * @return array
+	 */
+	public static function cdn_upload_dir( $dirs ) {
+		$dirs['baseurl'] = 'http://cdn.example.test/uploads';
+		return $dirs;
+	}
+
 	public function test_other_host() {
 		$id = $this->pdf();
-		add_filter(
-			'upload_dir',
-			static function ( $dirs ) {
-				$dirs['baseurl'] = 'http://cdn.example.test/uploads';
-				return $dirs;
-			}
-		);
+		add_filter( 'upload_dir', array( __CLASS__, 'cdn_upload_dir' ) );
 		$out = Markup::render( $id, array() );
 		$this->assertStringContainsString( 'data-perfpdf-state="other-host"', $out );
 		$this->assertStringContainsString( 'href="http://cdn.example.test/uploads/', $out );
@@ -220,24 +225,22 @@ class MarkupTest extends WP_UnitTestCase {
 			wp_set_current_user( 0 );
 			add_filter( 'perfpdf_max_viewers', 'link-only' === $state ? '__return_zero' : '__return_true' );
 			if ( 'other-host' === $state ) {
-				add_filter(
-					'upload_dir',
-					static function ( $dirs ) {
-						$dirs['baseurl'] = 'http://cdn.example.test/uploads';
-						return $dirs;
-					}
-				);
+				add_filter( 'upload_dir', array( __CLASS__, 'cdn_upload_dir' ) );
 			}
 			$out = Markup::render( $id, array() );
 			remove_all_filters( 'perfpdf_max_viewers' );
-			remove_all_filters( 'upload_dir' );
+			remove_filter( 'upload_dir', array( __CLASS__, 'cdn_upload_dir' ) );
 			$this->assertStringContainsString( 'data-perfpdf-state="' . $state . '"', $out );
 			$this->assertStringNotContainsStringIgnoringCase( 'performant', wp_strip_all_tags( $out ) );
 			preg_match_all( '/href="([^"]*)"/', $out, $m );
 			$this->assertNotEmpty( $m[1] );
 			foreach ( $m[1] as $href ) {
-				$expected = 'other-host' === $state ? 'http://cdn.example.test/uploads/' : set_url_scheme( $url );
-				$this->assertStringStartsWith( $expected, $href );
+				// Only the CDN file name comes from the upload, so only that state may use a prefix.
+				if ( 'other-host' === $state ) {
+					$this->assertStringStartsWith( 'http://cdn.example.test/uploads/', $href );
+				} else {
+					$this->assertSame( set_url_scheme( $url ), $href );
+				}
 			}
 		}
 	}
