@@ -17,8 +17,9 @@ test( 'Tab reaches the controls in order, then the pages, then the plain link', 
 	await expect( page.getByRole( 'region', { name: /^PDF: / } ) ).toBeVisible();
 
 	await page.locator( '#before' ).focus();
-	// Previous page is disabled on page 1, so Tab skips it.
-	const names = [ 'Next page', 'Page number', 'Zoom out', 'Zoom in', 'Zoom', 'Pages' ];
+	// The order of SPEC F5's table. Previous page is disabled on page 1, and so are Previous and Next
+	// match before a search, so Tab skips them.
+	const names = [ 'Next page', 'Page number', 'Zoom out', 'Zoom in', 'Zoom', 'Search in this PDF', 'Download the PDF', 'Print the PDF', 'Full screen', 'Pages' ];
 	for ( const name of names ) {
 		await page.keyboard.press( 'Tab' );
 		const focused = page.locator( ':focus' );

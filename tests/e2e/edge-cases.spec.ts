@@ -54,7 +54,7 @@ test.describe( 'SPEC §12 edge cases', () => {
 			await expect( figure.locator( '.perfpdf__link a' ) ).toBeVisible();
 		} finally {
 			// Leave no residue for later specs (QUALITY §8.1 item 4); runs even when an assertion fails.
-			testsCli( `wp post delete ${ id } --force; rm -f wp-content/uploads/perfpdf-lab/empty.pdf` );
+			testsCli( `wp post delete ${ id } --force; rm -f wp-content/uploads/perfpdf-lab/empty.pdf; rmdir wp-content/uploads/perfpdf-lab` );
 		}
 	} );
 
