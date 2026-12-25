@@ -7,7 +7,7 @@
 | Slug | `performant-pdf-viewer` (free on WordPress.org when checked 2026-12-17; recheck before submission) |
 | Status | draft |
 | Category | business-sites |
-| Last updated | 2026-12-19 |
+| Last updated | 2026-12-25 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-pdf-viewer.md` (figures of 2026-12-17), rechecked in §4 and §16 |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -85,6 +85,14 @@ This is a well-served category with content users. We do not try to out-feature 
 
 Other free features in the category, for completeness: a download on/off switch (DearFlip) is v0.1 (F5); page thumbnails and a table of contents (DearFlip) are later; print and open-at-a-page (EmbedPress) are v0.1 (F5, F3); lazy loading (EmbedPress) is v0.1 and always on (F4); flipbooks (DearFlip, 3D FlipBook, EmbedPress), galleries of PDFs and Office files (EmbedPress, Embed Any Document) are not doing (§7).
 
+**Parity, v0.2.** The rows above that say "later" and need nothing outside the site, written as v0.2 features. Facts about the other plugins are the ones in the table above.
+
+| Their version | Ours | Where |
+| --- | --- | --- |
+| Toolbar at the top, bottom, both or none; on hover or always (PDF Embedder, free) | **v0.2**: top, bottom, both or none; always shown or on hover and focus | F7 |
+| *Paid in theirs:* Elementor widget (PDF Embedder) | **v0.2**: a PDF Viewer widget in Elementor, free; the shortcode in Elementor's shortcode widget keeps working | F11 |
+| Page thumbnails and a table of contents (DearFlip) | **v0.2**: a sidebar with page thumbnails and the PDF's own contents, from the same file | F8 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -131,6 +139,17 @@ The plugin does the whole job of showing a PDF on a page, and all of it is free:
 - **PDFs that need a password:** shown as the plain link with a message (F4); entering the password in the page is later.
 - **Thumbnails, a table of contents sidebar, toolbar positions, an Elementor widget, a pop-up (lightbox) mode, annotations and form filling:** later, from support requests.
 - **Choosing PDFs by address in the shortcode:** the shortcode takes a Media Library ID only, so every viewer points at a file the site knows.
+
+**v0.2 scope.** Everything below is free, makes no outside connection, adds no dependency and stores nothing new about anyone. v0.1 stays as written above; each line here is marked **v0.2**.
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** Toolbar at the top, bottom, both or none; always shown or on hover and focus (was "other positions later") | yes (F7) |
+| **v0.2** Page thumbnails and a table of contents sidebar (was "later") | yes (F8) |
+| **v0.2** Entering a PDF's password in the page (was "later") | yes (F9) |
+| **v0.2** A pop-up (lightbox) mode (was "later") | yes (F10) |
+| **v0.2** An Elementor widget (was "later") | yes (F11) |
+| **v0.2** Site defaults for the four new viewer settings | yes (F12) |
 
 ## 8. User flows and acceptance criteria
 
@@ -318,6 +337,115 @@ WP-CLI (a person at the shell counts as the owner): `wp performant-pdf status [-
 - [ ] Given the site default Download set to Hide, then a block left at "Use site default" has no Download control, and a block set to "Show" keeps it.
 - [ ] Given Copy diagnostics, then the text has the versions and settings, and none of the fixture's file names or titles.
 
+## v0.2 (second version): F7 to F12
+
+*Added after v0.1, which is not changed.* v0.2 issues do not wait for v0.1's release (ROADMAP). The v0.1 rules apply to every v0.2 feature: Must never 1 to 8, F3's states and cap, F4's loading, F5's keyboard, touch-target and announcement rules. A v0.2 line that differs from a v0.1 line says so.
+
+**Build order (v0.2).** Milestone 5: the four new viewer settings in `ViewerSettings` with their block controls, shortcode attributes and F12 defaults, then F7 (toolbar position and visibility). Milestone 6: F9 (password) and F10 (pop-up). Milestone 7: F8 (sidebar). Milestone 8: F11 (Elementor widget); open question 8 (§15) is settled first. Open questions 6 and 7 are settled in the milestones that name them.
+
+**New viewer settings (v0.2).** Same rules as the v0.1 table: a missing or not allowed value silently becomes the site default; `ViewerSettings` merges, validates, filters (`perfpdf_viewer_settings`) and validates again; a block attribute left at "Use site default" is not stored. The block's saved markup does not change, because these attributes live in the block comment, not in the saved link.
+
+| Viewer setting | Block attribute | Shortcode attribute | Allowed values | When missing or not allowed |
+| --- | --- | --- | --- | --- |
+| Toolbar position | `toolbar` | `toolbar` | `top`, `bottom`, `both`, `none` | site default (`top`) |
+| Toolbar visibility | `toolbar_show` | `toolbar_show` | `always`, `hover` | site default (`always`) |
+| Sidebar | `sidebar` | `sidebar` | `closed` (a button opens it), `open` (open at the start when the viewer is 600 CSS pixels wide or more), `hide` (no sidebar and no button) | site default (`closed`) |
+| Display | `display` | `display` | `inline`, `popup` | site default (`inline`) |
+
+The viewer's JSON in `data-perfpdf` gains `toolbar`, `toolbar_show`, `sidebar` and `display`. Roles and capabilities are as in v0.1: no new capability, and no new permission state.
+
+**F7 Toolbar position and visibility (v0.2).** Code: `assets/toolbar.js` and `assets/viewer.css` (both v0.1 components, extended), `ViewerSettings`, the block's sidebar. A viewer's toolbar goes where `toolbar` says:
+
+| Value | What the visitor sees |
+| --- | --- |
+| `top` | all controls in one bar above the pages (as in v0.1) |
+| `bottom` | all controls in one bar below the pages |
+| `both` | the top bar holds Search, Download, Print and Full screen (and the Sidebar button, F8); the bottom bar holds Previous page, the page field, Next page, Zoom out, Zoom in and the Zoom choice. Every control exists once |
+| `none` | no toolbar. The pages and the plain link only |
+
+*Visibility.* With `always` a bar is shown as in v0.1. With `hover` a bar is hidden (transparent, not removed from the page) until the pointer is over the viewer or focus is inside the toolbar, and it is drawn over the edge of the pages, so nothing moves when it appears. On a touch screen or any device where `(hover: none)` matches, `hover` behaves as `always`, because there is no hover.
+
+*Rules.* The bars sit inside the viewer's height; pages take the rest, and Fit width and Fit page are worked out from that area (also when the bars appear or go). Tab order follows what is on the screen: the top bar, the pages area, the bottom bar, then the plain link. With `none`, the pages area still takes the keyboard keys of F5, and the controls that only the toolbar offered (search, download, print, full screen, zoom, page field, sidebar) are not available; the plain link under the viewer opens the file. With `none`, the `sidebar` setting is ignored. In a pop-up (F10) the dialog's Close button is not part of the toolbar, so it stays with `none`. The bars wrap and mirror as in F5; every control keeps its F5 size and accessible name.
+- [ ] Given `toolbar="bottom"`, then the toolbar is below the pages, Tab reaches the pages area before the first control, and every F5 control is present once.
+- [ ] Given `toolbar="both"`, then Search, Download, Print and Full screen are in the top bar and Previous page, the page field, Next page and the zoom controls in the bottom bar, and no control appears twice.
+- [ ] Given `toolbar="none"`, then no toolbar exists, the arrow keys, Page Up, Page Down, Home and End still scroll the pages area, and the plain link is under the viewer.
+- [ ] Given `toolbar_show="hover"` on a desktop profile, then the toolbar is transparent until the pointer is over the viewer; Tab into it shows it; and the pages do not move when it appears (the first page's top is the same in both states).
+- [ ] Given `toolbar_show="hover"` on the iPhone profile, then the toolbar is shown, as with `always`.
+- [ ] Given `toolbar="top-left"`, then the position is the site default and nothing else changes.
+
+**F8 Page thumbnails and contents (v0.2).** Code: new `assets/sidebar.js`, with `assets/toolbar.js` (the button) and `assets/viewer.css`. When `sidebar` is not `hide` and a toolbar exists, the toolbar's first control is a button "Sidebar" (`aria-pressed`, `aria-controls` the panel). The panel is beside the pages, on the reading start side (it mirrors in right-to-left languages), 160 to 240 CSS pixels wide. In a viewer under 600 CSS pixels wide it covers the pages instead, and Escape or the button closes it and puts focus on the button. Its header has two buttons, "Pages" and "Contents" (`aria-pressed`, two tab stops, no arrow-key handling); "Pages" is shown first.
+
+*Pages.* One button per page, named "Page {n}", with a small picture of the page; the current page has `aria-current="page"`; pressing one goes to that page, as the page field does, and announces "Page {n} of {total}". Pictures are drawn only for buttons near view inside the panel, at most 20 at a time, each canvas at most 160 CSS pixels wide, and are released when far away. *Contents.* The PDF's own outline as a nested list; each entry that points to a page of the PDF is a link-style button that goes there, an entry that points to a web address is a link opened as in F5 (same `rel`, same filter), and an entry whose target can't be worked out is plain text. The Contents button is shown only when the PDF has an outline.
+
+*Loading.* `sidebar.js` is not requested until the sidebar is first opened (with `sidebar="open"`, until the viewer has opened its document), and it uses only the document the viewer already has, so the sidebar makes no request for the PDF's pages beyond what drawing thumbnails needs from the same file.
+
+*States.* **Empty:** a PDF with no outline shows only "Pages", with no Contents button. **Error:** a thumbnail that can't be drawn shows an empty box with its name, and the viewer, the other thumbnails and the reading keep working; a failure to load `sidebar.js` turns the Sidebar button off with the message "The sidebar could not be opened." in the live region, and nothing else changes; neither sets an error state on the figure. **Permission:** none; nothing is stored, so the open or closed state is not remembered.
+- [ ] Given `sidebar="closed"` and `text-12.pdf` in a viewer 1,000 pixels wide, then no request for `sidebar.js` is made while the sidebar is closed; when the Sidebar button is pressed, `sidebar.js` is requested once, 12 buttons "Page 1" to "Page 12" exist, and "Page 1" has `aria-current="page"`.
+- [ ] Given the Pages list, when "Page 7" is pressed, then page 7's top is within 10 pixels of the pages area's top and "Page 7 of 12" is announced.
+- [ ] Given `long-200.pdf`, when the sidebar is open and scrolled to the end, then never more than 20 thumbnail canvases exist at once and none is wider than 160 CSS pixels.
+- [ ] Given `contents-12.pdf`, then the Contents button is present, and pressing the entry "Chapter 2" shows page 9.
+- [ ] Given `report.pdf`, which has no outline, then the Contents button is absent and the Pages list works.
+- [ ] Given `sidebar="open"` in a viewer 1,000 pixels wide, then the panel is open when the viewer is ready; given 412 pixels wide, then it starts closed.
+- [ ] Given the iPhone profile and the sidebar open, then it covers the pages, Escape closes it and focus is on the Sidebar button.
+- [ ] Given `sidebar="hide"`, or `toolbar="none"`, then there is no Sidebar button and no request for `sidebar.js`.
+- [ ] Given the lab blocks `sidebar.js`, then the live region says "The sidebar could not be opened.", the state stays `ready`, the console has no uncaught error, and the plain link works.
+- [ ] Given the site in Arabic, then the panel is on the right and the Sidebar button's order is mirrored with the toolbar.
+
+**F9 A PDF that needs a password (v0.2).** Code: new `assets/password.js`, with `assets/viewer.js` (which answers PDF.js's password request, §15.6). **This replaces v0.1's state 7 and its criterion**, which stay above as the record of v0.1: in v0.2, when PDF.js asks for a password, the viewer does not give up but shows the form below, in a new browser state.
+
+| # | State | When | Stage shows |
+| --- | --- | --- | --- |
+| 10 | `password` | PDF.js asks for a password, the first time or after a wrong one | "This PDF needs a password." with a field labelled "Password" (`type="password"`, `autocomplete="off"`), a button "Open the PDF", and, after a wrong one, "That password didn't work. Try again." in an element with `role="status"` |
+
+*Rules.* The visitor types the password in the page; it is passed to PDF.js in memory and to nothing else: not in an address, not in a request of ours, not in a cookie or any browser storage, not in the console, not in a log (Must never 3). The field is cleared once the document opens or the form is removed. An empty field announces "Enter the password." and asks nothing of PDF.js. There is no limit on attempts: the check happens in the visitor's browser, so there is nothing to slow down, and the plugin offers no protection, only a way to enter the password the file's own author set (Must never 6). On a correct password the state goes to `loading`, then `ready`. After a wrong one, focus returns to the field. A visitor who has no password leaves through the plain link, which stays under the stage as in F4. Other failures stay as F4 says (`error-load`, `error-library`). The form is also shown in the block editor's preview, and inside a pop-up (F10). The form's controls are at least 24 × 24 pixels, 44 × 44 on a touch screen, and keyboard-reachable: field, button, then the plain link.
+- [ ] Given `password.pdf`, then the state is `password` with the field, the button and the text "This PDF needs a password.", and the plain link is under it.
+- [ ] Given a wrong password entered, then the state is still `password`, "That password didn't work. Try again." is shown and announced, and focus is in the field; given the right one (the fixture's password is set in the generator), then the state goes to `ready` and the pages show.
+- [ ] Given an empty field and the button, then "Enter the password." is announced and the state is `password`.
+- [ ] Given the password was entered, then the request log has no request whose address or body contains it, and no cookie, `localStorage`, `sessionStorage` or IndexedDB entry exists, and the page's console has no message containing it.
+- [ ] Given the lab blocks the worker file while a password is asked for, then the state is `error-load` and the plain link works.
+- [ ] Given `broken.pdf`, then the state is `error-load`, not `password`.
+
+**F10 Pop-up (lightbox) mode (v0.2).** Code: new `assets/popup.js`, with `assets/loader.js`, `Markup` and `assets/viewer.css`. With `display="popup"` the viewer is a button and a dialog instead of a stage on the page. F3's order is as in v0.1 with one change: after states 1 to 3, a viewer with `display` `popup` is state 11 and one with `inline` is state 4.
+
+| # | State (`data-perfpdf-state`) | When | Visitor sees |
+| --- | --- | --- | --- |
+| 11 | `popup` | not states 1 to 3, and `display` is `popup` | a button "Open the PDF: {title}" (shown only when scripts can run and the browser has the `<dialog>` element's `showModal`), then the plain link; no stage, no reserved height |
+
+```html
+<figure class="perfpdf wp-block-performant-pdf-viewer" data-perfpdf-state="popup" data-perfpdf="{…}">
+  <p class="perfpdf__open"><button type="button" hidden>{Open the PDF: title}</button></p>
+  <p class="perfpdf__link"><a href="{file URL}">{link text}</a></p>
+</figure>
+```
+
+*Behaviour.* A state 11 viewer counts toward the 20-viewer cap. Nothing loads for it when it is near view; only `loader.js` and `viewer.css`, which marks the figure and shows the button. Pressing the button loads `popup.js` and `viewer.js` once each (and PDF.js, as F4), creates one `<dialog>` for the page, opens it with `showModal()`, and starts the viewer in the dialog's stage, as in F4, at the dialog's size (the window less a margin of 2vh and 2vw). The dialog is named "PDF: {title}", has a Close button ("Close") as its first control, the viewer's toolbar and pages, and a copy of the plain link under the stage. The page behind does not scroll and cannot be reached (the dialog is modal). Escape closes the dialog, except in a search field with text, where it clears the search and a second Escape closes it. On close, the viewer is closed (`close( figure )`, §15.5), and focus returns to the button that opened it. Opening it again starts at the start page. Full screen is not offered in a pop-up (the dialog already fills the window). Only one pop-up is open at a time.
+
+*States.* **Empty/not available:** a browser without `showModal` or with scripts off never shows the button; the plain link is the viewer (Must never 7). **Error:** the F4 error states and F9's password state show in the dialog's stage, with the dialog's own copy of the plain link under them, so the visitor is never left without the file; the Close button always works. **Permission:** none. In the block editor, the preview of a `popup` block is the inline preview, with the note "On the page this opens in a pop-up." beneath it.
+- [ ] Given `display="popup"` and `report.pdf` 3,000 pixels below the fold, when the page loads and is scrolled to the button, then the request log shows `loader.js` and `viewer.css` only: no `popup.js`, `viewer.js`, PDF.js file or `report.pdf`.
+- [ ] Given the button pressed, then `popup.js`, `viewer.js`, the four PDF.js files and the PDF are each requested once, from the site's host, a modal dialog named "PDF: Annual report 2026" is open, the first control is Close, and the state is `ready`.
+- [ ] Given the dialog open, then the page behind does not scroll; Tab stays inside the dialog; Escape closes it and focus is on the button that opened it.
+- [ ] Given the search field with "lighthouse" typed and Escape pressed, then the search clears and the dialog stays open; a second Escape closes it.
+- [ ] Given the dialog closed and the button pressed again, then the viewer opens at the start page and no module or PDF.js file is requested again.
+- [ ] Given two `popup` viewers on one page, then pressing the second one's button after closing the first opens the second PDF; only one dialog exists in the page.
+- [ ] Given `display="popup"` and a browser where `showModal` is missing (the lab removes it), then the button stays hidden and the plain link is the only visible part.
+- [ ] Given `display="popup"` and the lab answering `report.pdf` with 404, then the dialog shows the F4 `error-load` text and a plain link, and Close works.
+- [ ] Given the post's RSS feed, then a `popup` viewer is the plain link only.
+
+**F11 Elementor widget (v0.2).** Code: new `src/Integrations/Elementor.php` (registers the widget, and only when Elementor is active) and `src/Integrations/ElementorWidget.php` (the widget's controls and output). The widget "PDF Viewer" has a control for the PDF, limited to PDFs in the Media Library, and a control for each viewer setting of F3 and of v0.2 (layout, height, start page, download, print, toolbar, toolbar visibility, sidebar, display), each with "Use site default". Its output is exactly what the shortcode produces for the same values (F3's states, cap, escaping and notes; the editor's note in state 1 and 2 shows for whoever can edit the page), by calling `Markup`, so there is one place that prints a viewer. Nothing of ours loads on a page without a viewer, with or without Elementor active; with Elementor not active, `src/Integrations/` is not loaded and there is no notice (§15.8). The shortcode in Elementor's shortcode widget still works (F2).
+
+*States.* **Empty:** no PDF chosen, so `id` 0: state 1 (nothing on the page; the editor note, in Elementor's editor, tells the editor to choose a file). **Error:** as F3 and F4. **Permission:** Elementor decides who can edit a page; the widget adds no capability and registers no route. If Elementor's editor can't run our modules in its preview, the preview shows the placeholder with the file's title and size, and the page itself is unaffected (§15.8). A page built with the widget while Elementor is later deactivated shows nothing from the widget; the content is Elementor's and is never changed by us (Must never 5).
+- [ ] Given Elementor active and a page built with the widget, `report.pdf` chosen and Height `600px`, then the page's viewer is the same markup as `[performant_pdf_viewer id="<id>" height="600px"]`, byte for byte except the widget's wrapper, and it works as F4 and F5 say.
+- [ ] Given the widget with no PDF chosen, then a logged-out visitor's HTML contains no `perfpdf` markup, and the editor note is shown in Elementor's editor.
+- [ ] Given Elementor not active, then no `Integrations` class is loaded (class-loaded check) and the front end has +0 queries and no markup of ours without a viewer.
+- [ ] Given a page with the widget and the shortcode in Elementor's shortcode widget, then both viewers work and count toward the 20-viewer cap.
+- [ ] Given the widget with `display` set to `popup`, `sidebar` to `open` and `toolbar` to `bottom`, then the viewer behaves as F7, F8 and F10 say.
+
+**F12 Settings screen additions (v0.2).** Code: `Admin\Screen`, `Status` (v0.1 components, extended), `Cli`. Defaults gain four rows under the F6 defaults, in this order and with the same Settings API, nonce and `manage_options` as F6: Toolbar position (Top, default; Bottom; Both; None); Toolbar visibility (Always shown, default; Show on hover or focus); Sidebar (Closed, with a button, default; Open at the start; No sidebar); Display (On the page, default; In a pop-up). A value outside the lists is refused and the earlier value kept, by the same rule as Height. The line under the defaults ("A viewer's own settings…") still applies. Copy diagnostics and Site Health → Info add the four defaults, and nothing else is added; no status line and no `wp performant-pdf status` column is added. Empty and error states are F6's; the screen still loads its own small style only.
+- [ ] Given the four new defaults saved as Bottom, Show on hover or focus, Open at the start and In a pop-up, then a block left at "Use site default" behaves as `toolbar="bottom"`, `toolbar_show="hover"`, `sidebar="open"` and `display="popup"`; a block that sets its own values keeps them.
+- [ ] Given a request to save with `toolbar` set to `sideways`, then nothing is saved for it and the earlier value stays.
+- [ ] Given a subscriber or a logged-out request, then saving the new defaults is refused, as F6.
+- [ ] Given Copy diagnostics, then the text has the four defaults and none of the fixture's file names or titles.
+
 ## 9. Design
 
 - **Components** (18, one job each; CORE excluded):
@@ -373,6 +501,31 @@ WP-CLI (a person at the shell counts as the owner): `wp performant-pdf status [-
 | `src/Cli.php` | F6 | shell user |
 | `src/Lifecycle.php` | §14 | administrator, network administrator |
 
+**v0.2 additions to the components.** The v0.1 text above is unchanged; these are added (18 + 5 = 23, CORE excluded):
+
+| Component | Job |
+| --- | --- |
+| `assets/sidebar.js` | page thumbnails and the contents list (F8); loaded when the sidebar is first opened |
+| `assets/password.js` | the password form and its wrong-password message (F9); loaded when PDF.js asks for a password |
+| `assets/popup.js` | the dialog, its Close button and focus handling (F10); loaded when a pop-up button is first pressed |
+| `src/Integrations/Elementor.php` | registers the Elementor widget when Elementor is active (F11) |
+| `src/Integrations/ElementorWidget.php` | the widget's controls and output, through `Markup` (F11) |
+
+The toolbar's positions (F7) extend `assets/toolbar.js` and `assets/viewer.css`; the four new settings extend `ViewerSettings`, `Markup`, `Admin\Screen` and `Status`.
+
+- **v0.2 data.** `perfpdf_settings` gains four keys: `toolbar` (`top`), `toolbar_show` (`always`), `sidebar` (`closed`), `display` (`inline`). Same option, same autoload, no new option, table, transient, meta or event; the option stays well under the 300-byte autoload budget. A missing key reads as its default, and nothing is written for it until the owner saves the screen. Viewer settings stay in the post's content. Uninstall removes the same three options as in v0.1 (§14).
+- **v0.2 hooks.** None added: the new visitor-facing strings pass through `perfpdf_labels`, and the new settings through `perfpdf_viewer_settings`.
+- **v0.2 flows map.**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `assets/toolbar.js`, `assets/viewer.css` (extended) | F7, F8 | logged-out visitor |
+| `assets/sidebar.js` | F8 | logged-out visitor |
+| `assets/password.js` | F9 | logged-out visitor, editor (preview) |
+| `assets/popup.js` | F10 | logged-out visitor |
+| `src/Integrations/Elementor.php`, `src/Integrations/ElementorWidget.php` | F11, F3 | editor in Elementor, logged-out visitor |
+| `src/ViewerSettings.php`, `src/Markup.php`, `src/Admin/Screen.php`, `src/Status.php` (extended) | F7 to F12 | administrator, editor |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -387,6 +540,14 @@ WP-CLI (a person at the shell counts as the owner): `wp performant-pdf status [-
 | Autoloaded options | under 300 bytes together | autoload test (STANDARDS §4.3) |
 | Background work | none | — |
 
+**v0.2 additions** (the rows above are unchanged):
+
+- The v0.2 budgets, on the same pages and measured the same way as the v0.1 rows: with the four new settings at their defaults, a page's first-load requests are exactly those above.
+- Page before any viewer is near view: still exactly 2 requests of ours, `loader.js` at 2 KB or less gzipped (the pop-up button, F10, is handled in `popup.js`, and `loader.js` only marks the figure and unhides the button) and `viewer.css` at 4.5 KB or less gzipped; the module data under 3,072 bytes raw (the new labels), in English. A `display="popup"` viewer near view still requests nothing more.
+- When the first viewer is near view: `viewer.js`, `toolbar.js`, `print.js` and `fullscreen.js` together 17 KB or less gzipped. `sidebar.js` 4 KB or less gzipped, requested only when the sidebar is first opened. `password.js` 1 KB or less gzipped, only when a password is asked for. `popup.js` 2 KB or less gzipped, only when a pop-up button is first pressed. Each requested once per page, from the site's host.
+- A page with viewers: still at most 2 queries of ours per viewer, in any state (state 11 included), no HTTP request and no write. A page built with the Elementor widget costs the same as the shortcode on it; a site without Elementor loads none of `src/Integrations/`.
+- Thumbnails: at most 20 canvases at once, each 160 CSS pixels wide or less, on every device (F8).
+
 ## 11. Compatibility
 
 - Versions: the `PRODUCTION_PROFILE.md` floors and matrix.
@@ -397,6 +558,8 @@ WP-CLI (a person at the shell counts as the owner): `wp performant-pdf status [-
 - Multisite: supported, each site with its own settings. Network activation creates nothing at once; each site's two options are created on its first admin request (§14), and defaults apply until a site saves its settings.
 - Editors: the block in the block editor; the shortcode in the classic editor, widgets that run shortcodes, and builders.
 - WooCommerce: nothing specific; a viewer in a product description works like any content.
+
+- **v0.2.** The pop-up needs `HTMLDialogElement.prototype.showModal`; a browser without it keeps the plain link (F10). The sidebar, password form and pop-up are tested on the same five Playwright projects as F5, and the F5 rules for which criterion runs where (§11 above) apply to F7 to F10. The Elementor widget (F11) is tested on a block theme and a classic theme with Elementor installed on the test site as a dev-only plugin (the same install that §11's Elementor line already needs); the Elementor editor's own screens are checked by hand at release (QUALITY.md §7), because their behaviour is not set in this file (§15.8).
 
 ## 12. Tests that prove it
 
@@ -428,6 +591,22 @@ WP-CLI (a person at the shell counts as the owner): `wp performant-pdf status [-
 
 Edge cases to test, each with its expected result: a one-page PDF (Previous and Next disabled); a 0-byte file with the PDF type (`error-load`); search in `scanned-3.pdf` ("No matches"); `cjk.pdf` (draws its text, loading a cMap from the site); `mixed.pdf` (landscape pages fit the width too); two viewers of the same PDF on one page (both work); a viewer in a closed tab or accordion (loads when opened); Full screen pressed twice quickly (ends in one mode, focus on the button); a site with `home_url()` on `www.` and uploads on the bare domain (state `other-host`, the plain link); an attachment trashed after it was embedded (state 1; the visitor sees nothing); a 300-character title (wraps; the region name holds it all); the start page beyond the page count (the last page); the plain link and toolbar in German (long words wrap, nothing overflows); `big-100.pdf` on the iPhone profile with the lab refusing byte ranges, nightly (the state goes from `loading` with a rising percentage to `ready` or `error-load`, the plain link stays, and Playwright sees no page crash).
 
+**v0.2 tests.** New fixtures, from the same generator, byte-identical on every run: `contents-12.pdf` (12 pages; an outline of "Introduction" to page 1, "Chapter 1" to page 4 with the child "Section 1.1" to page 6, and "Chapter 2" to page 9); `password.pdf` (v0.1's) has its password set in the generator; `report.pdf`, `text-12.pdf` and `long-200.pdf` have no outline. The lab also removes `HTMLDialogElement.prototype.showModal` and blocks `sidebar.js`, `password.js` and `popup.js` on request.
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F7 | Playwright `toolbar.spec`; PHPUnit `ViewerSettingsTest` | every F7 criterion; unknown values fall back to the site default |
+| F8 | Playwright `sidebar.spec`, `a11y.spec`; Node `sidebar.test.mjs` | every F8 criterion; the 20-canvas cap; axe-core clean with the sidebar open |
+| F9, Must never 3 | Playwright `password.spec`, `no-storage.spec` | every F9 criterion; the password appears in no request, storage entry or console message |
+| F10 | Playwright `popup.spec`, `lazy.spec`, `keyboard.spec` | every F10 criterion; the near-view budget with a pop-up viewer |
+| F11 | PHPUnit `ElementorWidgetTest`; Playwright `elementor.spec` | every F11 criterion; no `Integrations` class loaded without Elementor |
+| F12 | PHPUnit `ScreenTest`, `StatusTest`; Playwright `screen.spec`, `permissions.spec` | every F12 criterion |
+| Must never 2, 7 | `frontend-zero.spec` (org); Playwright `fallback.spec` | the plain link is present and works in every v0.2 state (10 and 11 included) and with JavaScript off; +0 queries without a viewer |
+| Must never 6 | `strings.test` | the new labels (sidebar, password, pop-up) contain no phrase from Must never 6's list |
+| Must never 1, 3 | request log and storage log in every v0.2 spec | every request goes to the site's host; no new cookie or storage entry |
+
+Edge cases to test, each with its expected result: `toolbar="none"` with `sidebar="open"` (no sidebar, no toolbar); `toolbar="both"` on 320 pixels (both bars wrap, nothing overflows); a pop-up opened from inside a closed accordion's content (opens normally); a pop-up viewer in Full screen state (the button is absent); a password PDF in a pop-up (the form shows in the dialog, focus in the field); a 300-character title in the pop-up's name and button (wraps; the dialog's name holds it all); a PDF with an outline that has 2,000 entries (the Contents list is built when the Contents button is first pressed, and the viewer stays ready); `sidebar="open"` with a one-page PDF (one thumbnail); the widget and the block for the same PDF on one page (both work).
+
 ## 13. Privacy, security and outside connections
 
 - **Requests made by the site itself:** none, for any feature. The readme's "External services" section says so.
@@ -435,6 +614,8 @@ Edge cases to test, each with its expected result: a one-page PDF (Previous and 
 - Nothing is ever sent to us. No account with us, no card, no email address asked for.
 - **Personal data stored:** none. Nothing is recorded about visitors: no cookies, no browser storage, no counts, no logs (Must never 3). No exporter or eraser is needed. `Lifecycle` adds privacy-policy text (CORE C13): "The PDF viewer loads everything from this site and stores nothing about visitors: no cookies and no record of who viewed a PDF."
 - **Security beyond STANDARDS §3:** the only input on the front end is a viewer's settings, written by people who can edit the post: the ID passes `absint`, and every other value is checked against F3's list before use. The block and the shortcode show only attachments that are PDFs, so an author cannot point a viewer at another kind of file or another address. Files in the Media Library are already public by address, so a viewer exposes nothing new. Every value printed is escaped (`esc_url`, `esc_attr`, `esc_html`, and `wp_json_encode` for the data attribute). The library runs without eval and without PDF scripting (Must never 8). External links in a PDF get `rel="noopener noreferrer"`. A PDF.js security advisory is handled under STANDARDS §3.8: the pinned version is bumped and released as a security patch.
+
+- **v0.2.** Adds no personal data and no outside connection, and nothing is sent to us. The password in F9 lives only in the visitor's browser memory while it is passed to PDF.js. Elementor's own data for the widget is Elementor's, in its own storage, and holds only a file ID and the viewer settings, no more than a shortcode does. `Lifecycle`'s privacy-policy text is unchanged. Security: the four new values are checked against the lists above before use, as every other value; the widget escapes every value through `Markup`, as the shortcode does; the dialog and the sidebar's contents list print the PDF's own entry names as text, never as markup, and an outline entry's web address passes the same check and `rel` as a link in the PDF (F5).
 
 ## 14. Install, upgrade, deactivate, uninstall
 
@@ -444,6 +625,8 @@ Edge cases to test, each with its expected result: a one-page PDF (Previous and 
 - **Uninstall:** deletes `perfpdf_settings`, `perfpdf_keep_data` and `perfpdf_db_version`. With "Keep settings" ticked, `perfpdf_settings` stays. Posts, blocks, shortcodes and PDFs are never touched (Must never 5), so pages behave as after deactivation.
 - **Multisite:** each site has its own settings; uninstall walks the sites 100 at a time.
 
+- **v0.2.** No data migrates and nothing is deleted. A site updated to v0.2 keeps its `perfpdf_settings` as it is; the four new keys are read as their defaults until the owner saves the screen, and `perfpdf_db_version` is unchanged (no migration runs). Downgrading to v0.1 leaves the extra keys in the option, which v0.1 ignores. Uninstall is as in v0.1.
+
 ## 15. Open questions
 
 1. **Which PDF.js release, which files, and which build.** *Settled in milestone 1 (issue #14).* Release: `pdfjs-dist` 6.5.438, the newest stable on 2026-12-24 (npm and GitHub agree), pinned exactly in `package.json`. Build: **legacy**. The package states no minimum Safari (its README points to the project's wiki); reading its code, the modern build calls `Promise.try`, `Uint8Array.fromBase64`, `Map.prototype.getOrInsertComputed` and `Promise.withResolvers` as the browser's own, and `Promise.try` first shipped in Safari 18.2, above Safari 18.0 of the previous iOS major version (18) on 2026-12-24. The `legacy/` build carries polyfills for those, except `Promise.withResolvers` (Safari 17.4), which the loader checks, so it runs on Safari 17.4 and later. Files shipped under `assets/vendor/pdfjs/`: `legacy/build/pdf.min.mjs` (library), `legacy/build/pdf.worker.min.mjs` (worker), `legacy/web/pdf_viewer.mjs` (viewer components), `legacy/web/pdf_viewer.css` (their stylesheet), `cmaps/`, `standard_fonts/`, `wasm/` and `LICENSE`, listed with SHA-256 in `manifest.json`; no source maps, no `web/images/`. The four first-loaded files are 680,415 bytes gzipped together (each gzipped on its own, `gzip -9`). The loader checks `IntersectionObserver`, `Worker`, `Promise.withResolvers`, `structuredClone`, `ReadableStream` and `AbortController` before importing (F4 state 8).
@@ -451,6 +634,10 @@ Edge cases to test, each with its expected result: a one-page PDF (Previous and 
 3. **How the pinned release reaches for other copies on the page.** *Settled in milestone 1 (issue #15).* `web/pdf_viewer.mjs` reads `globalThis.pdfjsLib` once, while it loads (it destructures it), and `build/pdf.min.mjs` sets that global itself. So `viewer.js` keeps the earlier value (or its absence) before importing the library, sets `globalThis.pdfjsLib` to our library module for the import of the viewer components, and puts the earlier value back (or deletes the global) after both. The main-thread worker check is `globalThis.pdfjsWorker?.WorkerMessageHandler`, as expected, so F4's fake object is right as written. The shared worker is made from our own file as a module `Worker` handed to `PDFWorker` as its `port` (no `GlobalWorkerOptions.workerSrc`), and `globalThis.pdfjsWorker` is hidden while the worker and each document are created. A worker that cannot start is caught by its `error` event, which gives `error-load`.
 4. **Print through a hidden frame** in desktop Safari and Firefox. *Milestone 2 answer: no browser is singled out. The 10-second fallback and the fallback on a thrown print error are the safety net in every browser, so a failing browser reaches the new-tab path on its own. The check in real desktop Safari and Firefox is the release's hand check (§11); only a failure there would send a browser straight to the new tab.*
 5. **How the editor preview runs inside the block editor's iframe canvas** (the viewer modules and `pdf_viewer.css` must reach the iframe's document). *Settled in milestone 3 (issue #34).* The block's `editorStyle` is the registered `perfpdf-viewer` handle (`viewer.css`), which WordPress loads into the canvas iframe. `preview.js` builds the figure in the canvas document and imports `viewer.js` once from the editor window (the worker and the PDF.js imports stay there); `viewer.js` adds `pdf_viewer.css` to `figure.ownerDocument.head` (once per document) and builds the page viewer's container in that document. `viewer.js` exports `close( figure )`, which the preview calls before it opens again. The F1 preview criterion is the test.
+
+6. **PDF.js in the pinned release (v0.2).** *To settle in milestone 6 (F9) and milestone 7 (F8).* How the pinned release (6.5.438, legacy) asks for a password (the document loading task's password callback, and how it tells a first request from a wrong password), and whether its viewer components include a thumbnail viewer and an outline viewer that work with our localisation object and without a locale file, or whether `sidebar.js` draws thumbnails with the page object's own render call and reads the outline from the document. The files are checked in `assets/vendor/pdfjs/` before the code is written; no new PDF.js file is added to the manifest.
+7. **The `<dialog>` element's floor (v0.2).** *To settle in milestone 6 (F10).* Which Safari, Chrome and Firefox versions support `showModal()`, checked against the browser floor in §15.1 (Safari 17.4). If the floor is lower than ours, F10 needs no change; if a supported browser lacks it, the button stays hidden there (F10 states) and §11 says which.
+8. **Elementor's widget interface (v0.2).** *To settle in milestone 8, before any code.* The hook that registers a widget, the base class, the minimum Elementor version that has them, the media control and whether it can be limited to PDFs, whether a widget's output is calculated in Elementor's editor preview and whether our modules can run in it. Read from Elementor's developer documentation and recorded here with the date; nothing about Elementor beyond §4 and §11 is assumed above. If the preview can't run our modules, F11's placeholder note applies.
 
 ## 16. Sources
 
