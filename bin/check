@@ -250,7 +250,9 @@ e2e_ci_details() {
 # sandbox won't run as root), with Playwright's Chromium and its sandbox on
 # (compose.yaml's seccomp profile lets it make its namespaces).
 check_e2e() {
-	local specs="$*" what="all specs" counts first
+	local specs="$*" what="all specs" counts first full=0
+	# The nightly timing spec (SPEC §10) runs only in --full; the developer's gate never times this machine.
+	[ "$MODE" = full ] && full=1
 	[ $# -gt 0 ] && what="$*"
 	# shellcheck disable=SC2016 # expands inside the stack
 	if ! in_stack 'test -d "$PLAYWRIGHT_BROWSERS_PATH"' >/dev/null 2>&1; then
@@ -263,7 +265,7 @@ check_e2e() {
 		mkdir -p /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		chown -R www-data:www-data /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
-			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFPDF_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
+			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFPDF_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium PERFPDF_FULL=$full \
 			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} ${E2E_OPTIONS:-} $specs"
 	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g' || true)"
 	e2e_ci_details
@@ -461,8 +463,11 @@ main() {
 		check_phpcs
 		check_phpstan
 		check_eslint 'assets/*.js'
-		check_phpunit "PHPUnit" phpunit.log ""
-		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
+		# The nightly group (SPEC §10 timings) runs in --full only.
+		nightly=""
+		[ "$MODE" = gate ] && nightly="--exclude-group nightly"
+		check_phpunit "PHPUnit" phpunit.log "" "" "$nightly"
+		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1" "" "$nightly"
 		check_block_build
 		check_node_tests
 		check_vendor_sync

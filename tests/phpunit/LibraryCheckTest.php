@@ -121,6 +121,30 @@ class LibraryCheckTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * SPEC §10: LibraryCheck on the bundled folder takes under 100 ms (the median of 5 runs).
+	 *
+	 * Nightly only (bin/check --full): the wall clock of a shared runner is a trend, not a PR gate (DECISIONS row 109).
+	 *
+	 * @group nightly
+	 */
+	public function test_library_check_on_the_bundled_folder_is_under_100_ms() {
+		if ( ! is_file( PERFPDF_DIR . '/' . LibraryCheck::MANIFEST_PROBLEM ) ) {
+			$this->markTestSkipped( 'assets/vendor/pdfjs/manifest.json is missing (PDF.js is not bundled yet, #14).' );
+		}
+		$times = array();
+		for ( $run = 0; $run < 5; $run++ ) {
+			$start   = microtime( true );
+			$problem = LibraryCheck::first_problem();
+			$times[] = ( microtime( true ) - $start ) * 1000;
+			$this->assertNull( $problem, 'The bundled library must match its manifest before it can be timed.' );
+		}
+		sort( $times );
+		$median = $times[2];
+		fwrite( STDERR, sprintf( "\nLibraryCheck median of 5 runs: %.1f ms\n", $median ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_fwrite -- The number is the test's report.
+		$this->assertLessThan( 100, $median, sprintf( 'LibraryCheck median was %.1f ms; SPEC §10 allows under 100 ms.', $median ) );
+	}
+
+	/**
 	 * Run first_problem() on the temporary folder.
 	 *
 	 * @return string|null
