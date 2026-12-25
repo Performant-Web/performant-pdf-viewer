@@ -192,6 +192,62 @@ export function canvasCap( env ) {
 	return touch || small ? { maxCanvasPixels: 4194304 } : {};
 }
 
+// ---- Names for the PDF's own links (#84): a link with no text or label is reported by axe (link-name) ----
+
+// PDF.js gives each link's element the id `pdfjs_internal_id_<annotation id>`.
+const LINK_ID = 'pdfjs_internal_id_';
+
+function hasName( link ) {
+	return (
+		link.textContent.trim() !== '' ||
+		( link.getAttribute( 'aria-label' ) || '' ).trim() !== ''
+	);
+}
+
+// The page a destination goes to, counted from 1. Named destinations are looked up in the document.
+async function targetPage( pdf, dest ) {
+	const explicit =
+		typeof dest === 'string' ? await pdf.getDestination( dest ) : dest;
+	const ref = Array.isArray( explicit ) ? explicit[ 0 ] : null;
+	if ( Number.isInteger( ref ) ) {
+		return ref + 1;
+	}
+	return ref ? ( await pdf.getPageIndex( ref ) ) + 1 : null;
+}
+
+// A link to a page of this PDF is named by the page label ("Page 7"); a link to a web address by that address.
+async function nameOf( link, annotation, pdf, labels ) {
+	if ( annotation.url ) {
+		return link.getAttribute( 'href' ) || annotation.url;
+	}
+	if ( annotation.dest && labels.page ) {
+		const page = await targetPage( pdf, annotation.dest );
+		return page ? fill( labels.page, page ) : null;
+	}
+	return null;
+}
+
+// Gives each unnamed link of one drawn annotation layer a name. A link it cannot name is left as PDF.js draws it.
+async function nameLinks( source, pdf, labels ) {
+	const links = [
+		...source.div.querySelectorAll( `[id^="${ LINK_ID }"]` ),
+	].filter( ( link ) => link.localName === 'a' && ! hasName( link ) );
+	if ( links.length === 0 ) {
+		return;
+	}
+	const annotations = await source.pdfPage.getAnnotations();
+	for ( const link of links ) {
+		const annotation = annotations.find(
+			( item ) => LINK_ID + item.id === link.id
+		);
+		const name =
+			annotation && ( await nameOf( link, annotation, pdf, labels ) );
+		if ( name ) {
+			link.setAttribute( 'aria-label', name );
+		}
+	}
+}
+
 // ---- One viewer ----
 
 /**
@@ -328,6 +384,10 @@ async function show( figure, data, parts ) {
 			l10n.translateOnce( viewer.getPageView( i ).div );
 		}
 		viewer.currentPageNumber = startPage( settings.page, pdf.numPages );
+	} );
+	// Each time PDF.js draws a page's links, they get their names (#84); a failure leaves them as PDF.js drew them.
+	eventBus.on( 'annotationlayerrendered', ( { source } ) => {
+		nameLinks( source, pdf, labels ).catch( () => {} );
 	} );
 	// PDF.js makes each text layer a tab stop; Tab goes from the Pages area to the next element instead.
 	eventBus.on( 'textlayerrendered', ( { source } ) => {
