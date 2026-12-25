@@ -3,6 +3,11 @@ import { labPdf, refuseRanges } from './utils/pdf-lab';
 import { testsCli } from './utils/debug-log';
 
 // SPEC §12 edge cases that have no spec of their own: one test each.
+//
+// Skips by design (not failures):
+// - every `chrome:` test skips on the other projects (they check the Chrome layout and PDF.js);
+// - the big-100 test skips unless PERFPDF_BIG is set. It runs only in the nightly job, and
+//   until that job sets PERFPDF_BIG=1 it is untested on pull requests.
 async function show( requestUtils: any, id: number, content = '' ) {
 	const post = await requestUtils.rest( {
 		method: 'POST',
@@ -39,13 +44,18 @@ test.describe( 'SPEC §12 edge cases', () => {
 					'wp post create --post_type=attachment --post_mime_type=application/pdf --post_status=inherit --post_title=empty --porcelain'
 			).trim()
 		);
-		testsCli( `wp post meta update ${ id } _wp_attached_file perfpdf-lab/empty.pdf` );
-		await page.goto( await show( requestUtils, id ), { waitUntil: 'domcontentloaded' } );
-		await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
-		const figure = page.locator( 'figure.perfpdf' );
-		await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'error-load', { timeout: 30_000 } );
-		await expect( figure.locator( '[role="status"]' ) ).toContainText( /could not be shown/i );
-		await expect( figure.locator( '.perfpdf__link a' ) ).toBeVisible();
+		try {
+			testsCli( `wp post meta update ${ id } _wp_attached_file perfpdf-lab/empty.pdf` );
+			await page.goto( await show( requestUtils, id ), { waitUntil: 'domcontentloaded' } );
+			await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
+			const figure = page.locator( 'figure.perfpdf' );
+			await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'error-load', { timeout: 30_000 } );
+			await expect( figure.locator( '[role="status"]' ) ).toContainText( /could not be shown/i );
+			await expect( figure.locator( '.perfpdf__link a' ) ).toBeVisible();
+		} finally {
+			// Leave no residue for later specs (QUALITY §8.1 item 4); runs even when an assertion fails.
+			testsCli( `wp post delete ${ id } --force; rm -f wp-content/uploads/perfpdf-lab/empty.pdf` );
+		}
 	} );
 
 	test( 'chrome: mixed.pdf landscape pages fit the width too', async ( { page, requestUtils }, info ) => {
