@@ -60,7 +60,7 @@ function make( document, tag, attributes = {}, text ) {
 export function buildToolbar( figure, viewer, labels, options = {} ) {
 	const document = figure.ownerDocument;
 	const stage = figure.querySelector( '.perfpdf__stage' );
-	const { pdfViewer, eventBus, pages, count } = viewer;
+	const { pdfViewer, eventBus, pages, count, zoom: zoomState } = viewer;
 
 	const bar = make( document, 'div', {
 		role: 'group',
@@ -130,7 +130,9 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 		next.disabled = page >= count;
 		zoomOut.disabled = zoomStep( pdfViewer.currentScale, -1 ) === null;
 		zoomIn.disabled = zoomStep( pdfViewer.currentScale, 1 ) === null;
-		const preset = String( pdfViewer.currentScaleValue );
+		const preset = zoomState
+			? zoomState.get()
+			: String( pdfViewer.currentScaleValue );
 		const known = Array.from( zoom.options ).some(
 			( o ) => o.value === preset
 		);
@@ -165,9 +167,16 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 		announce( request.message );
 	} );
 	field.addEventListener( 'blur', sync );
+	const setZoom = ( value ) => {
+		if ( zoomState ) {
+			zoomState.set( value );
+		} else {
+			pdfViewer.currentScaleValue = value;
+		}
+	};
 	const zoomTo = ( step ) => {
 		if ( step !== null ) {
-			pdfViewer.currentScaleValue = String( step / 100 );
+			setZoom( String( step / 100 ) );
 		}
 	};
 	zoomOut.addEventListener( 'click', () =>
@@ -177,7 +186,7 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 		zoomTo( zoomStep( pdfViewer.currentScale, 1 ) )
 	);
 	zoom.addEventListener( 'change', () => {
-		pdfViewer.currentScaleValue = zoom.value;
+		setZoom( zoom.value );
 	} );
 	eventBus.on( 'pagechanging', sync );
 	eventBus.on( 'scalechanging', sync );
