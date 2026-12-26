@@ -78,6 +78,33 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$this->assertFalse( $data['download'] );
 	}
 
+	public function test_toolbar_and_sidebar_attributes_reach_the_json() {
+		$id   = $this->pdf();
+		$data = $this->data_of( do_shortcode( '[performant_pdf_viewer id="' . $id . '" toolbar="bottom" sidebar="hide"]' ) );
+
+		$this->assertSame( 'bottom', $data['toolbar'] );
+		$this->assertSame( 'hide', $data['sidebar'] );
+		$this->assertSame( 'always', $data['toolbar_show'] );
+		$this->assertSame( 'inline', $data['display'] );
+	}
+
+	public function test_new_attributes_left_out_or_not_allowed_give_the_site_defaults() {
+		$id       = $this->pdf();
+		$data     = $this->data_of( do_shortcode( '[performant_pdf_viewer id="' . $id . '"]' ) );
+		$wrong    = $this->data_of( do_shortcode( '[performant_pdf_viewer id="' . $id . '" toolbar="top-left" toolbar_show="" sidebar="Open" display="popupp"]' ) );
+		$defaults = array(
+			'toolbar'      => 'top',
+			'toolbar_show' => 'always',
+			'sidebar'      => 'closed',
+			'display'      => 'inline',
+		);
+
+		foreach ( $defaults as $key => $default ) {
+			$this->assertSame( $default, $data[ $key ] );
+			$this->assertSame( $default, $wrong[ $key ] );
+		}
+	}
+
 	public function test_invalid_height_falls_back_to_the_site_default() {
 		$id  = $this->pdf();
 		$out = do_shortcode( '[performant_pdf_viewer id="' . $id . '" height="tall"]' );

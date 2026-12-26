@@ -16,11 +16,18 @@ final class ViewerSettings {
 
 	const OPTION = 'perfpdf_settings';
 
+	/**
+	 * Keys and site defaults. The v0.2 keys (toolbar, toolbar_show, sidebar, display) are read from a v0.1 option as these defaults.
+	 */
 	const DEFAULTS = array(
-		'layout'   => 'scroll',
-		'height'   => '80vh',
-		'download' => true,
-		'print'    => true,
+		'layout'       => 'scroll',
+		'height'       => '80vh',
+		'download'     => true,
+		'print'        => true,
+		'toolbar'      => 'top',
+		'toolbar_show' => 'always',
+		'sidebar'      => 'closed',
+		'display'      => 'inline',
 	);
 
 	/**
@@ -54,11 +61,15 @@ final class ViewerSettings {
 	public static function for_viewer( array $own, int $attachment_id ): array {
 		$base      = self::site_defaults();
 		$fallbacks = array(
-			'layout'   => $base['layout'],
-			'height'   => $base['height'],
-			'page'     => 1,
-			'download' => $base['download'],
-			'print'    => $base['print'],
+			'layout'       => $base['layout'],
+			'height'       => $base['height'],
+			'page'         => 1,
+			'download'     => $base['download'],
+			'print'        => $base['print'],
+			'toolbar'      => $base['toolbar'],
+			'toolbar_show' => $base['toolbar_show'],
+			'sidebar'      => $base['sidebar'],
+			'display'      => $base['display'],
 		);
 
 		$settings = self::clean_all( $own, $fallbacks );
@@ -133,6 +144,14 @@ final class ViewerSettings {
 				return self::normalise_height( $value ) ?? $fallback;
 			case 'page':
 				return self::page_number( $value ) ?? $fallback;
+			case 'toolbar':
+				return in_array( $value, array( 'top', 'bottom', 'both', 'none' ), true ) ? $value : $fallback;
+			case 'toolbar_show':
+				return in_array( $value, array( 'always', 'hover' ), true ) ? $value : $fallback;
+			case 'sidebar':
+				return in_array( $value, array( 'closed', 'open', 'hide' ), true ) ? $value : $fallback;
+			case 'display':
+				return in_array( $value, array( 'inline', 'popup' ), true ) ? $value : $fallback;
 			default:
 				return self::flag( $value ) ?? $fallback;
 		}

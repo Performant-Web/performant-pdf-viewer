@@ -27,10 +27,14 @@ class ViewerSettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 'perfpdf_settings', ViewerSettings::OPTION );
 		$this->assertSame(
 			array(
-				'layout'   => 'scroll',
-				'height'   => '80vh',
-				'download' => true,
-				'print'    => true,
+				'layout'       => 'scroll',
+				'height'       => '80vh',
+				'download'     => true,
+				'print'        => true,
+				'toolbar'      => 'top',
+				'toolbar_show' => 'always',
+				'sidebar'      => 'closed',
+				'display'      => 'inline',
 			),
 			ViewerSettings::DEFAULTS
 		);
@@ -55,7 +59,7 @@ class ViewerSettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 'page', $defaults['layout'] );
 		$this->assertSame( '80vh', $defaults['height'] );
 		$this->assertArrayNotHasKey( 'extra', $defaults );
-		$this->assertSame( array( 'layout', 'height', 'download', 'print' ), array_keys( $defaults ) );
+		$this->assertSame( array( 'layout', 'height', 'download', 'print', 'toolbar', 'toolbar_show', 'sidebar', 'display' ), array_keys( $defaults ) );
 	}
 
 	public function test_a_non_array_option_gives_the_defaults() {
@@ -75,14 +79,78 @@ class ViewerSettingsTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'layout'   => 'page',
-				'height'   => '600px',
-				'page'     => 1,
-				'download' => false,
-				'print'    => true,
+				'layout'       => 'page',
+				'height'       => '600px',
+				'page'         => 1,
+				'download'     => false,
+				'print'        => true,
+				'toolbar'      => 'top',
+				'toolbar_show' => 'always',
+				'sidebar'      => 'closed',
+				'display'      => 'inline',
 			),
 			$settings
 		);
+	}
+
+	public function test_each_allowed_value_of_the_new_settings_is_kept() {
+		$allowed = array(
+			'toolbar'      => array( 'top', 'bottom', 'both', 'none' ),
+			'toolbar_show' => array( 'always', 'hover' ),
+			'sidebar'      => array( 'closed', 'open', 'hide' ),
+			'display'      => array( 'inline', 'popup' ),
+		);
+
+		foreach ( $allowed as $key => $values ) {
+			foreach ( $values as $value ) {
+				$settings = ViewerSettings::for_viewer( array( $key => $value ), self::ATTACHMENT_ID );
+				$this->assertSame( $value, $settings[ $key ], "{$key}={$value} should be kept." );
+			}
+		}
+	}
+
+	public function test_values_not_allowed_for_the_new_settings_fall_back_to_the_site_default() {
+		$not_allowed = array( 'top-left', 'Open', 'sideways', '', null, 1, true );
+
+		foreach ( array( 'toolbar', 'toolbar_show', 'sidebar', 'display' ) as $key ) {
+			foreach ( $not_allowed as $value ) {
+				$settings = ViewerSettings::for_viewer( array( $key => $value ), self::ATTACHMENT_ID );
+				$this->assertSame( ViewerSettings::DEFAULTS[ $key ], $settings[ $key ], "{$key} should fall back." );
+			}
+		}
+	}
+
+	public function test_a_v01_option_reads_the_new_settings_as_their_defaults() {
+		update_option(
+			ViewerSettings::OPTION,
+			array(
+				'layout'   => 'page',
+				'height'   => '600px',
+				'download' => false,
+				'print'    => true,
+			)
+		);
+
+		$defaults = ViewerSettings::site_defaults();
+
+		$this->assertSame( 'top', $defaults['toolbar'] );
+		$this->assertSame( 'always', $defaults['toolbar_show'] );
+		$this->assertSame( 'closed', $defaults['sidebar'] );
+		$this->assertSame( 'inline', $defaults['display'] );
+	}
+
+	public function test_filter_returning_a_toolbar_that_is_not_allowed_gives_top() {
+		add_filter(
+			'perfpdf_viewer_settings',
+			static function ( $settings ) {
+				$settings['toolbar'] = 'sideways';
+				return $settings;
+			}
+		);
+
+		$settings = ViewerSettings::for_viewer( array( 'toolbar' => 'bottom' ), self::ATTACHMENT_ID );
+
+		$this->assertSame( 'top', $settings['toolbar'] );
 	}
 
 	public function test_viewer_merge_uses_the_stored_site_defaults() {
@@ -212,7 +280,7 @@ class ViewerSettingsTest extends WP_UnitTestCase {
 
 		$this->assertSame( '600px', $sanitised['height'] );
 		$this->assertSame( 'page', $sanitised['layout'] );
-		$this->assertSame( array( 'layout', 'height', 'download', 'print' ), array_keys( $sanitised ) );
+		$this->assertSame( array( 'layout', 'height', 'download', 'print', 'toolbar', 'toolbar_show', 'sidebar', 'display' ), array_keys( $sanitised ) );
 	}
 
 	public function test_sanitize_keeps_the_default_height_when_nothing_is_stored() {

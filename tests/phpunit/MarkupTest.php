@@ -78,13 +78,17 @@ class MarkupTest extends WP_UnitTestCase {
 		preg_match( '/data-perfpdf="([^"]*)"/', $out, $m );
 		$this->assertSame(
 			array(
-				'url'      => $url,
-				'title'    => 'Annual report 2026',
-				'layout'   => 'scroll',
-				'height'   => '80vh',
-				'page'     => 1,
-				'download' => true,
-				'print'    => true,
+				'url'          => $url,
+				'title'        => 'Annual report 2026',
+				'layout'       => 'scroll',
+				'height'       => '80vh',
+				'page'         => 1,
+				'download'     => true,
+				'print'        => true,
+				'toolbar'      => 'top',
+				'toolbar_show' => 'always',
+				'sidebar'      => 'closed',
+				'display'      => 'inline',
 			),
 			json_decode( html_entity_decode( $m[1] ), true )
 		);
@@ -92,6 +96,24 @@ class MarkupTest extends WP_UnitTestCase {
 		$queue = new \ReflectionProperty( wp_script_modules(), 'queue' );
 		$queue->setAccessible( true );
 		$this->assertContains( 'perfpdf-loader', $queue->getValue( wp_script_modules() ) );
+	}
+
+	public function test_waiting_figure_json_carries_the_four_new_settings() {
+		$id  = $this->pdf();
+		$out = Markup::render(
+			$id,
+			array(
+				'toolbar' => 'both',
+				'sidebar' => 'open',
+			)
+		);
+		preg_match( '/data-perfpdf="([^"]*)"/', $out, $m );
+		$data = json_decode( html_entity_decode( $m[1] ), true );
+
+		$this->assertSame( 'both', $data['toolbar'] );
+		$this->assertSame( 'open', $data['sidebar'] );
+		$this->assertSame( 'always', $data['toolbar_show'] );
+		$this->assertSame( 'inline', $data['display'] );
 	}
 
 	public function test_not_found_notes() {
