@@ -94,7 +94,7 @@ function make( document, tag, attributes = {}, text ) {
 
 // viewer: { pdfViewer, eventBus, pages (the scroll container), count }.
 export function buildToolbar( figure, viewer, labels, options = {} ) {
-	const { pdfViewer, eventBus, pages, count, zoom: zoomState } = viewer;
+	const { pdfViewer, eventBus, pages, count, zoom: zoomState, pdf } = viewer;
 	pages.setAttribute( 'tabindex', '0' );
 	pages.setAttribute( 'aria-label', labels.pages );
 	const wanted = barsFor( options.toolbar );
@@ -243,6 +243,23 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 	addSearch( { document, eventBus, labels, announce, figure, add } );
 	addFileControls( { document, labels, announce, options, add } );
 	addFullscreen( { document, labels, figure, options, add } );
+	// The Sidebar button is the first control of the first bar (SPEC F8).
+	const side = addSidebar( {
+		document,
+		labels,
+		figure,
+		stage,
+		options,
+		announce,
+		pdf,
+		eventBus,
+		add,
+		goTo: ( n ) => turn( () => ( pdfViewer.currentPageNumber = n ) ),
+		current: () => pdfViewer.currentPageNumber,
+	} );
+	if ( side ) {
+		( wanted.top.length ? wanted.top : wanted.bottom ).unshift( 'sidebar' );
+	}
 
 	const bars = placeBars(
 		{ document, stage, pages, labels },
@@ -253,6 +270,7 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 	return {
 		element: bars.top || bars.bottom,
 		announce,
+		openSidebar: side ? side.open : () => {},
 		// Later controls go in at the end of the first bar.
 		addControl( name, element ) {
 			controls.set( name, [ element ] );
@@ -519,4 +537,76 @@ function addFullscreen( { document, labels, figure, options, add } ) {
 		}
 	} );
 	add( 'fullscreen', button );
+}
+
+// ---- Sidebar (SPEC F8): the button and the empty panel; sidebar.js fills the panel when it is first opened ----
+
+let panelCount = 0;
+
+function addSidebar( o ) {
+	const { document, labels, figure, stage, options, announce, add } = o;
+	if ( options.sidebar === 'hide' || ! options.sidebarModule || ! o.pdf ) {
+		return null;
+	}
+	const panel = make( document, 'div', {
+		id: 'perfpdf-sidebar-' + ++panelCount,
+		class: 'perfpdf__sidebar',
+		hidden: '',
+	} );
+	const button = make( document, 'button', {
+		type: 'button',
+		class: 'perfpdf__button perfpdf__button--sidebar',
+		'aria-label': labels.sidebar,
+		'aria-pressed': 'false',
+		'aria-controls': panel.id,
+	} );
+	stage.appendChild( panel );
+	let loaded = null;
+	const show = ( on ) => {
+		panel.hidden = ! on;
+		figure.classList.toggle( 'perfpdf--sidebar-open', on );
+		button.setAttribute( 'aria-pressed', String( on ) );
+	};
+	const open = async () => {
+		try {
+			loaded =
+				loaded ||
+				import( options.sidebarModule ).then( ( module ) =>
+					module.createSidebar( {
+						panel,
+						pdf: o.pdf,
+						labels,
+						goTo: o.goTo,
+						eventBus: o.eventBus,
+						current: o.current(),
+					} )
+				);
+			await loaded;
+			show( true );
+		} catch {
+			button.disabled = true;
+			show( false );
+			announce( labels.sidebarFailed );
+		}
+	};
+	button.addEventListener( 'click', () =>
+		panel.hidden ? open() : show( false )
+	);
+	// Where the panel covers the pages, Escape closes it and focus goes back to the button.
+	figure.addEventListener( 'keydown', ( event ) => {
+		if (
+			event.key === 'Escape' &&
+			! panel.hidden &&
+			figure.classList.contains( 'perfpdf--narrow' )
+		) {
+			event.preventDefault();
+			show( false );
+			button.focus();
+		}
+	} );
+	add( 'sidebar', button );
+	if ( options.sidebar === 'open' && figure.clientWidth >= 600 ) {
+		open();
+	}
+	return { open };
 }

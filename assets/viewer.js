@@ -419,7 +419,7 @@ async function show( figure, data, parts ) {
 	);
 	toolbarModule.buildToolbar(
 		figure,
-		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages, zoom },
+		{ pdfViewer: viewer, eventBus, pages, count: pdf.numPages, zoom, pdf },
 		labels,
 		{
 			layout: settings.layout,
@@ -429,6 +429,8 @@ async function show( figure, data, parts ) {
 			print: settings.print !== false,
 			toolbar: settings.toolbar,
 			toolbarShow: settings.toolbar_show,
+			sidebar: settings.sidebar,
+			sidebarModule: data.base + ( data.modules.sidebar || 'sidebar.js' ),
 			fullscreenModule:
 				data.base + ( data.modules.fullscreen || 'fullscreen.js' ),
 		}
