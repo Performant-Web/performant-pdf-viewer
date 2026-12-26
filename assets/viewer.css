@@ -78,7 +78,7 @@
 /* The pages (SPEC F4 step 4). PDF.js needs an absolutely placed scroll container holding .pdfViewer. */
 .perfpdf__pages {
 	position: absolute;
-	inset: var(--perfpdf-bar, 0px) 0 0 0;
+	inset: var(--perfpdf-bar, 0px) 0 var(--perfpdf-bar-end, 0px) 0;
 	overflow: auto;
 }
 
@@ -98,6 +98,37 @@
 	color: var(--perfpdf-toolbar-fg);
 	background: var(--perfpdf-toolbar-bg);
 	border-block-end: 1px solid currentColor;
+}
+
+/* The bottom bar sits over the stage's end edge; the pages area stops above it. */
+.perfpdf__toolbar--bottom {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	border-block: 1px solid currentColor;
+	border-block-end: 0;
+}
+
+/* Show on hover or focus (SPEC F7): drawn over the pages' edge, so nothing moves. Touch screens keep the bars shown. */
+@media (hover: hover) {
+	.perfpdf--bars-hover .perfpdf__toolbar {
+		position: absolute;
+		inset-inline: 0;
+		opacity: 0;
+	}
+
+	.perfpdf--bars-hover .perfpdf__toolbar--top {
+		inset-block-start: 0;
+	}
+
+	.perfpdf--bars-hover:hover .perfpdf__toolbar,
+	.perfpdf--bars-hover .perfpdf__toolbar:focus-within {
+		opacity: 1;
+	}
+
+	.perfpdf--bars-hover .perfpdf__pages {
+		inset: 0;
+	}
 }
 
 .perfpdf__button,

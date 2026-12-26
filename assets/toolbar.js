@@ -43,6 +43,42 @@ export function matchText( count, labels ) {
 	return fill( labels.matchCount, count.current, count.total );
 }
 
+// Which controls each bar holds for a position (SPEC F7). Unknown positions are the top bar, as v0.1.
+const ALL_CONTROLS = [
+	'previous',
+	'next',
+	'page',
+	'zoomOut',
+	'zoomIn',
+	'zoom',
+	'search',
+	'download',
+	'print',
+	'fullscreen',
+];
+export function barsFor( position ) {
+	switch ( position ) {
+		case 'bottom':
+			return { top: [], bottom: [ ...ALL_CONTROLS ] };
+		case 'both':
+			return {
+				top: [ 'search', 'download', 'print', 'fullscreen' ],
+				bottom: [
+					'previous',
+					'page',
+					'next',
+					'zoomOut',
+					'zoomIn',
+					'zoom',
+				],
+			};
+		case 'none':
+			return { top: [], bottom: [] };
+		default:
+			return { top: [ ...ALL_CONTROLS ], bottom: [] };
+	}
+}
+
 // ---- The toolbar ----
 
 function make( document, tag, attributes = {}, text ) {
@@ -58,15 +94,20 @@ function make( document, tag, attributes = {}, text ) {
 
 // viewer: { pdfViewer, eventBus, pages (the scroll container), count }.
 export function buildToolbar( figure, viewer, labels, options = {} ) {
+	const { pdfViewer, eventBus, pages, count, zoom: zoomState } = viewer;
+	pages.setAttribute( 'tabindex', '0' );
+	pages.setAttribute( 'aria-label', labels.pages );
+	const wanted = barsFor( options.toolbar );
+	// With no toolbar the pages area keeps its own keys (arrows, Page Up and Down, Home, End) and nothing else is offered.
+	if ( ! wanted.top.length && ! wanted.bottom.length ) {
+		return { element: null, announce() {}, addControl() {} };
+	}
 	const document = figure.ownerDocument;
 	const stage = figure.querySelector( '.perfpdf__stage' );
-	const { pdfViewer, eventBus, pages, count, zoom: zoomState } = viewer;
-
-	const bar = make( document, 'div', {
-		role: 'group',
-		'aria-label': labels.controls,
-		class: 'perfpdf__toolbar',
-	} );
+	figure.classList.toggle(
+		'perfpdf--bars-hover',
+		options.toolbarShow === 'hover'
+	);
 	const live = make( document, 'div', {
 		'aria-live': 'polite',
 		class: 'perfpdf__live',
@@ -110,16 +151,15 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 		zoom.appendChild( make( document, 'option', { value }, text ) )
 	);
 
+	// Each control's key (see barsFor) and the elements it puts on the page.
 	const controls = new Map( [
-		[ 'previous', previous ],
-		[ 'next', next ],
-		[ 'page', field ],
-		[ 'total', total ],
-		[ 'zoomOut', zoomOut ],
-		[ 'zoomIn', zoomIn ],
-		[ 'zoom', zoom ],
+		[ 'previous', [ previous ] ],
+		[ 'next', [ next ] ],
+		[ 'page', [ field, total ] ],
+		[ 'zoomOut', [ zoomOut ] ],
+		[ 'zoomIn', [ zoomIn ] ],
+		[ 'zoom', [ zoom ] ],
 	] );
-	controls.forEach( ( element ) => bar.appendChild( element ) );
 
 	const sync = () => {
 		const page = pdfViewer.currentPageNumber;
@@ -196,34 +236,59 @@ export function buildToolbar( figure, viewer, labels, options = {} ) {
 		figure.classList.toggle( 'perfpdf--narrow', figure.clientWidth < 600 );
 	} ).observe( figure );
 
-	pages.setAttribute( 'tabindex', '0' );
-	pages.setAttribute( 'aria-label', labels.pages );
-	stage.insertBefore( bar, pages );
 	stage.appendChild( live );
-	// The pages area is placed absolutely (PDF.js needs that), so it starts below the toolbar, however many rows it has.
-	new globalThis.ResizeObserver( () => {
-		stage.style.setProperty( '--perfpdf-bar', bar.offsetHeight + 'px' );
-	} ).observe( bar );
 	sync();
 
-	const add = ( name, element ) => {
-		controls.set( name, element );
-		bar.appendChild( element );
-	};
+	const add = ( name, element ) => controls.set( name, [].concat( element ) );
 	addSearch( { document, eventBus, labels, announce, figure, add } );
-
 	addFileControls( { document, labels, announce, options, add } );
 	addFullscreen( { document, labels, figure, options, add } );
 
+	const bars = placeBars(
+		{ document, stage, pages, labels },
+		wanted,
+		controls
+	);
+
 	return {
-		element: bar,
+		element: bars.top || bars.bottom,
 		announce,
-		// Later controls go in at their place in the table's order, after the ones before them.
+		// Later controls go in at the end of the first bar.
 		addControl( name, element ) {
-			controls.set( name, element );
-			bar.appendChild( element );
+			controls.set( name, [ element ] );
+			( bars.top || bars.bottom ).appendChild( element );
 		},
 	};
+}
+
+// Builds the bars that hold controls: the top one before the pages area, the bottom one after it (tab order: pages, then controls).
+function placeBars( { document, stage, pages, labels }, wanted, controls ) {
+	const bars = { top: null, bottom: null };
+	[
+		[ 'top', '--perfpdf-bar' ],
+		[ 'bottom', '--perfpdf-bar-end' ],
+	].forEach( ( [ side, property ] ) => {
+		if ( ! wanted[ side ].length ) {
+			return;
+		}
+		const bar = make( document, 'div', {
+			role: 'group',
+			'aria-label': labels.controls,
+			class: 'perfpdf__toolbar perfpdf__toolbar--' + side,
+		} );
+		wanted[ side ].forEach( ( key ) =>
+			( controls.get( key ) || [] ).forEach( ( el ) =>
+				bar.appendChild( el )
+			)
+		);
+		stage.insertBefore( bar, side === 'top' ? pages : pages.nextSibling );
+		// The pages area is placed absolutely (PDF.js needs that), so it keeps clear of the bars, however many rows they have.
+		new globalThis.ResizeObserver( () => {
+			stage.style.setProperty( property, bar.offsetHeight + 'px' );
+		} ).observe( bar );
+		bars[ side ] = bar;
+	} );
+	return bars;
 }
 
 // ---- Search (SPEC F5): PDF.js's find controller does the matching; this is the field, the buttons and the result ----
@@ -238,8 +303,7 @@ function addSearch( { document, eventBus, labels, announce, figure, add } ) {
 		announce,
 		figure,
 	} );
-	add( 'searchButton', search.toggle );
-	add( 'search', search.wrap );
+	add( 'search', [ search.toggle, search.wrap ] );
 	wireResults( search );
 	wireField( search );
 	wireToggle( search );
