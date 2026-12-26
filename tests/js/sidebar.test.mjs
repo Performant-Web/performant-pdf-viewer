@@ -1,7 +1,7 @@
 // sidebar.js (SPEC F8 Pages): the near-view window, the current-page marker and a thumbnail that can't be drawn.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickRelease, markCurrent, drawThumbnail, MAX_DRAWN, isAllowedUrl, resolveOutline, renderOutline } from '../../assets/sidebar.js';
+import { pickRelease, markCurrent, drawThumbnail, MAX_DRAWN, isAllowedUrl, resolveOutline, renderOutline, wireContents } from '../../assets/sidebar.js';
 
 test( 'pickRelease keeps at most 20 drawn and releases the farthest from the new page', () => {
 	const drawn = Array.from( { length: 20 }, ( _, i ) => i + 1 );
@@ -150,4 +150,52 @@ test( 'a web address opens in the same tab when the target is "same"', async () 
 	const nodes = await resolveOutline( fakePdf, [ { title: 'Site', url: 'https://example.test/' } ] );
 	const ul = renderOutline( nodes, fakeDocument(), { goTo() {}, labels: {}, linkTarget: 'same' } );
 	assert.equal( ul.children[ 0 ].children[ 0 ].target, undefined );
+} );
+
+// The outline's failure paths (SPEC F8): an outline that fails to load is treated as none.
+function wired( pdf, renderDoc ) {
+	const doc = fakeDocument();
+	const tab = doc.createElement( 'button' );
+	tab.hidden = true;
+	const outline = doc.createElement( 'div' );
+	const shown = [];
+	wireContents( {
+		pdf,
+		tab,
+		outline,
+		showTab: ( contents ) => shown.push( contents ),
+		document: renderDoc || doc,
+		render: { goTo() {}, labels: {}, linkTarget: 'new' },
+	} );
+	return { tab, outline, shown };
+}
+
+test( 'an outline that fails to load leaves Contents hidden and Pages alone', async () => {
+	const { tab, shown } = wired( { getOutline: async () => { throw new Error( 'no outline' ); } } );
+	await new Promise( ( r ) => setImmediate( r ) );
+	assert.equal( tab.hidden, true );
+	await tab.listeners.click();
+	assert.equal( tab.hidden, true );
+	assert.deepEqual( shown, [ false ] );
+} );
+
+test( 'a list that fails to build hides Contents again and shows Pages', async () => {
+	const broken = { createElement() { throw new Error( 'boom' ); } };
+	const { tab, outline, shown } = wired( { ...fakePdf, getOutline: async () => [ { title: 'A', url: 'https://example.test/', items: [] } ] }, broken );
+	await new Promise( ( r ) => setImmediate( r ) );
+	assert.equal( tab.hidden, false );
+	await tab.listeners.click();
+	assert.equal( tab.hidden, true );
+	assert.equal( outline.children.length, 0 );
+	assert.deepEqual( shown, [ false ] );
+} );
+
+test( 'a readable outline shows Contents and builds the list once', async () => {
+	const { tab, outline, shown } = wired( { ...fakePdf, getOutline: async () => [ { title: 'A', url: 'https://example.test/', items: [] } ] } );
+	await new Promise( ( r ) => setImmediate( r ) );
+	assert.equal( tab.hidden, false );
+	await tab.listeners.click();
+	await tab.listeners.click();
+	assert.equal( outline.children.length, 1 );
+	assert.deepEqual( shown, [ true, true ] );
 } );
