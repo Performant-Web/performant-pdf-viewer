@@ -122,6 +122,10 @@ class AssetsTest extends WP_UnitTestCase {
 		foreach ( array( 'download', 'print', 'printBlocked', 'fullScreen', 'exitFullScreen' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
+		$this->assertSame( 'sidebar.js?ver=' . PERFPDF_VERSION, $data['modules']['sidebar'] );
+		$this->assertSame( 'Sidebar', $data['labels']['sidebar'] );
+		$this->assertSame( 'Contents', $data['labels']['contents'] );
+		$this->assertSame( 'The sidebar could not be opened.', $data['labels']['sidebarFailed'] );
 		$this->assertSame( 'popup.js?ver=' . PERFPDF_VERSION, $data['modules']['popup'] );
 		$this->assertNotEmpty( $data['labels']['openPopup'] );
 		$this->assertSame( 'Close', $data['labels']['close'] );

@@ -1,0 +1,100 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Page } from '@playwright/test';
+import { labPdf, block } from './utils/pdf-lab';
+
+// F8 Page thumbnails (the Pages list). The phone case is a 412 px viewport; the Arabic-site case is in the RTL project run.
+async function open( page: Page, requestUtils: any, attributes: string, width = 1000, fixture = 'text-12.pdf' ) {
+	const pdf = await labPdf( requestUtils, fixture );
+	const post = await requestUtils.rest( {
+		method: 'POST',
+		path: '/wp/v2/pages',
+		data: { status: 'publish', title: 'Sidebar', content: `[performant_pdf_viewer id="${ pdf.id }" ${ attributes }]` },
+	} );
+	await page.setViewportSize( { width, height: 900 } );
+	await page.goto( post.link, { waitUntil: 'domcontentloaded' } );
+	await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
+	await expect( page.locator( 'figure.perfpdf[data-perfpdf-state="ready"]' ) ).toBeVisible( { timeout: 30_000 } );
+}
+
+const sidebarButton = ( page: Page ) => page.getByRole( 'button', { name: 'Sidebar', exact: true } );
+const thumbs = ( page: Page ) => page.locator( '.perfpdf__thumb' );
+
+test.describe( 'F8 sidebar: pages', () => {
+	test.beforeEach( ( {}, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+	} );
+
+	test( 'closed: sidebar.js is requested once, on the first press; 12 buttons; Page 1 is current; Page 7 goes there', async ( { page, requestUtils } ) => {
+		const requests: string[] = [];
+		page.on( 'request', ( r ) => requests.push( r.url() ) );
+		await open( page, requestUtils, 'sidebar="closed"' );
+		expect( requests.filter( ( u ) => u.includes( 'sidebar.js' ) ) ).toHaveLength( 0 );
+		await sidebarButton( page ).click();
+		await expect( thumbs( page ) ).toHaveCount( 12 );
+		expect( requests.filter( ( u ) => u.includes( 'sidebar.js' ) ) ).toHaveLength( 1 );
+		await expect( page.getByRole( 'button', { name: 'Page 1', exact: true } ) ).toHaveAttribute( 'aria-current', 'page' );
+
+		await page.getByRole( 'button', { name: 'Page 7', exact: true } ).click();
+		await expect( page.locator( '.perfpdf__live' ) ).toHaveText( 'Page 7 of 12' );
+		await expect.poll( async () => {
+			const top = ( await page.locator( '.perfpdf__pages' ).boundingBox() )!.y;
+			return Math.abs( ( await page.locator( '.page[data-page-number="7"]' ).boundingBox() )!.y - top );
+		} ).toBeLessThan( 10 );
+	} );
+
+	test( 'long-200: never more than 20 canvases, none wider than 160 px', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"', 1000, 'long-200.pdf' );
+		let most = 0;
+		let widest = 0;
+		for ( let i = 0; i < 40; i++ ) {
+			await page.locator( '.perfpdf__thumbs' ).evaluate( ( el, n ) => ( el.scrollTop = ( el.scrollHeight / 40 ) * n ), i + 1 );
+			await page.waitForTimeout( 100 );
+			const seen = await page.locator( '.perfpdf__thumb canvas' ).evaluateAll( ( list ) => list.map( ( c ) => c.getBoundingClientRect().width ) );
+			most = Math.max( most, seen.length );
+			widest = Math.max( widest, ...seen );
+		}
+		expect( most ).toBeLessThanOrEqual( 20 );
+		expect( widest ).toBeLessThanOrEqual( 160 );
+	} );
+
+	test( 'open: open at 1,000 px, closed at 412 px; Escape closes the covering panel', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"' );
+		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeVisible();
+		await open( page, requestUtils, 'sidebar="open"', 412 );
+		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeHidden();
+		await sidebarButton( page ).click();
+		const panel = ( await page.locator( '.perfpdf__sidebar' ).boundingBox() )!;
+		const pages = ( await page.locator( '.perfpdf__pages' ).boundingBox() )!;
+		expect( panel.width ).toBeGreaterThanOrEqual( pages.width - 2 );
+		await page.keyboard.press( 'Escape' );
+		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeHidden();
+		await expect( sidebarButton( page ) ).toBeFocused();
+	} );
+
+	test( 'hide, and toolbar none: no button and no request', async ( { page, requestUtils } ) => {
+		const requests: string[] = [];
+		page.on( 'request', ( r ) => requests.push( r.url() ) );
+		await open( page, requestUtils, 'sidebar="hide"' );
+		await expect( sidebarButton( page ) ).toHaveCount( 0 );
+		await open( page, requestUtils, 'toolbar="none" sidebar="open"' );
+		await expect( sidebarButton( page ) ).toHaveCount( 0 );
+		expect( requests.filter( ( u ) => u.includes( 'sidebar.js' ) ) ).toHaveLength( 0 );
+	} );
+
+	test( 'sidebar.js blocked: the live region says so and the state stays ready', async ( { page, requestUtils } ) => {
+		const errors: string[] = [];
+		page.on( 'pageerror', ( e ) => errors.push( e.message ) );
+		await block( page, 'sidebar.js' );
+		await open( page, requestUtils, 'sidebar="closed"' );
+		await sidebarButton( page ).click();
+		await expect( page.locator( '.perfpdf__live' ) ).toHaveText( 'The sidebar could not be opened.' );
+		await expect( sidebarButton( page ) ).toBeDisabled();
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		expect( errors ).toHaveLength( 0 );
+	} );
+
+	test( 'one page: one thumbnail', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"', 1000, 'one-page.pdf' );
+		await expect( thumbs( page ) ).toHaveCount( 1 );
+	} );
+} );

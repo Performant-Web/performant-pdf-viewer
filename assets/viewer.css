@@ -414,3 +414,91 @@
 	height: auto;
 	min-block-size: 0;
 }
+
+/* The sidebar (SPEC F8): beside the pages on the reading start side; over them in a viewer under 600 px wide. */
+.perfpdf__sidebar {
+	position: absolute;
+	inset-block: var(--perfpdf-bar, 0px) var(--perfpdf-bar-end, 0px);
+	inset-inline-start: 0;
+	inline-size: clamp(160px, 25%, 240px);
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	background: Canvas;
+	color: CanvasText;
+	border-inline-end: 1px solid currentColor;
+}
+
+.perfpdf__sidebar[hidden] {
+	display: none;
+}
+
+.perfpdf--sidebar-open:not(.perfpdf--narrow) .perfpdf__pages {
+	inset-inline-start: clamp(160px, 25%, 240px);
+}
+
+.perfpdf--narrow .perfpdf__sidebar {
+	inset-inline-end: 0;
+	inline-size: auto;
+	border-inline-end: 0;
+}
+
+.perfpdf__sidebar-tabs {
+	display: flex;
+	gap: 0.25em;
+	padding: 0.25em;
+}
+
+.perfpdf__sidebar-tab[aria-pressed="true"] {
+	font-weight: bold;
+}
+
+.perfpdf__thumbs {
+	flex: 1;
+	overflow: auto;
+	position: relative;
+	padding: 0.25em;
+}
+
+.perfpdf__thumb {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 100%;
+	min-block-size: 24px;
+	aspect-ratio: 1 / 1.4;
+	margin-block-end: 0.5em;
+	padding: 0;
+	border: 1px solid currentColor;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+
+.perfpdf__thumb[aria-current="page"] {
+	outline: 3px solid currentColor;
+}
+
+.perfpdf__thumb canvas {
+	max-inline-size: 100%;
+	block-size: auto;
+}
+
+@media (hover: hover) {
+	.perfpdf--bars-hover .perfpdf__sidebar {
+		inset-block: 0;
+	}
+}
+
+.perfpdf__sidebar :focus-visible,
+.perfpdf__button--sidebar:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.perfpdf__button--sidebar::before {
+	inline-size: 0.9em;
+	block-size: 0.8em;
+	border-width: 2px;
+	border-inline-start-width: 0.35em;
+}

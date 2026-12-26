@@ -69,6 +69,7 @@ No. To show a PDF, a visitor's browser receives the whole file, so a viewer can'
 
 = 0.1.0 =
 * In development.
+* A Sidebar button opens a panel of page thumbnails (loaded only when first opened); a thumbnail is drawn only near view.
 * Bundles PDF.js 6.5.438 (Apache License 2.0), self-hosted, with a manifest of every file's size and SHA-256.
 * The viewer opens a PDF with the bundled PDF.js and shows its pages at Fit width, from the start page, with a message and the plain link when the file cannot be shown.
 * `wp performant-pdf status` for the shell: the status lines as a table or JSON, with exit codes 0, 1 and 2.

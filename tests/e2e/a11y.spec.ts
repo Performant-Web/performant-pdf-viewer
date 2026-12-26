@@ -33,6 +33,16 @@ test.describe( 'Accessibility of the viewer', () => {
 		expect( found ).toEqual( [] );
 	} );
 
+	test( 'chrome: no serious or critical violation with the sidebar open', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+		await page.setViewportSize( { width: 1280, height: 900 } );
+		await readyViewer( page, requestUtils );
+		await page.getByRole( 'button', { name: 'Sidebar', exact: true } ).click();
+		await expect( page.locator( '.perfpdf__thumb' ) ).toHaveCount( 12 );
+		const found = await seriousViolations( page, info, 'figure.perfpdf', 'sidebar' );
+		expect( found ).toEqual( [] );
+	} );
+
 	test( 'chrome: links drawn by the PDF have an accessible name (#84)', async ( { page, requestUtils }, info ) => {
 		test.skip( info.project.name !== 'chrome' );
 		await page.setViewportSize( { width: 1280, height: 900 } );
