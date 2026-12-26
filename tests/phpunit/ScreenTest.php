@@ -96,7 +96,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 4, count( $queries ), implode( "\n", $queries ) );
 
 		$this->assertStringContainsString( 'perfpdf-status', $html );
-		foreach ( array( '[layout]', '[height]', '[download]', '[print]', 'perfpdf_keep_data', 'readonly' ) as $needle ) {
+		foreach ( array( '[layout]', '[height]', '[download]', '[print]', '[toolbar]', '[toolbar_show]', '[sidebar]', '[display]', 'perfpdf_keep_data', 'readonly' ) as $needle ) {
 			$this->assertStringContainsString( $needle, $html );
 		}
 		$this->assertStringContainsString( 'plugin_version:', $html );
@@ -105,6 +105,64 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_style_is( 'perfpdf-admin', 'enqueued' ) );
 		Screen::enqueue( Screen::HOOK );
 		$this->assertTrue( wp_style_is( 'perfpdf-admin', 'enqueued' ) );
+	}
+
+	public function test_the_four_rows_render_in_order_with_the_default_checked(): void {
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+
+		$last = 0;
+		foreach ( array( '[print]', '[toolbar]', '[toolbar_show]', '[sidebar]', '[display]' ) as $needle ) {
+			$at = strpos( $html, $needle );
+			$this->assertNotFalse( $at, $needle );
+			$this->assertGreaterThan( $last, $at, $needle );
+			$last = $at;
+		}
+		foreach ( array( 'top', 'always', 'closed', 'inline' ) as $value ) {
+			$this->assertMatchesRegularExpression( '/value="' . $value . '"\s+checked=/', $html, $value );
+		}
+		foreach ( array( 'Both', 'Show on hover or focus', 'Open at the start', 'No sidebar', 'In a pop-up' ) as $label ) {
+			$this->assertStringContainsString( $label, $html );
+		}
+	}
+
+	public function test_saved_defaults_reach_a_viewer_and_its_own_value_wins(): void {
+		update_option(
+			ViewerSettings::OPTION,
+			Screen::sanitize_defaults(
+				array(
+					'toolbar'      => 'bottom',
+					'toolbar_show' => 'hover',
+					'sidebar'      => 'open',
+					'display'      => 'popup',
+				)
+			)
+		);
+
+		$viewer = ViewerSettings::for_viewer( array(), 1 );
+		$this->assertSame( 'bottom', $viewer['toolbar'] );
+		$this->assertSame( 'hover', $viewer['toolbar_show'] );
+		$this->assertSame( 'open', $viewer['sidebar'] );
+		$this->assertSame( 'popup', $viewer['display'] );
+		$this->assertSame( 'top', ViewerSettings::for_viewer( array( 'toolbar' => 'top' ), 1 )['toolbar'] );
+	}
+
+	public function test_a_forged_value_keeps_the_earlier_one_without_a_message(): void {
+		update_option( ViewerSettings::OPTION, Screen::sanitize_defaults( array( 'toolbar' => 'both' ) ) );
+		$this->clear_errors();
+
+		$out = Screen::sanitize_defaults( array( 'toolbar' => 'sideways' ) );
+
+		$this->assertSame( 'both', $out['toolbar'] );
+		$this->assertSame( array(), get_settings_errors( 'perfpdf_settings' ) );
+	}
+
+	public function test_a_subscriber_cannot_save(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->assertFalse( current_user_can( Screen::capability() ) );
+		$this->assertSame( 'manage_options', Screen::capability() );
 	}
 
 	public function test_saving_on_a_second_site_leaves_the_first_unchanged(): void {
