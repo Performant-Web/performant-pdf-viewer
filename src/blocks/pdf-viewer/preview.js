@@ -50,6 +50,10 @@ export function effectiveSettings( attributes, defaults, title ) {
 		page: pick( 'page', 1 ),
 		download: pick( 'download', defaults.download ),
 		print: pick( 'print', defaults.print ),
+		toolbar: pick( 'toolbar', defaults.toolbar ),
+		toolbar_show: pick( 'toolbar_show', defaults.toolbar_show ),
+		sidebar: pick( 'sidebar', defaults.sidebar ),
+		display: pick( 'display', defaults.display ),
 	};
 }
 
@@ -76,7 +80,19 @@ function addEditorNote( figure ) {
  */
 export default function Preview( { settings } ) {
 	const host = useRef( null );
-	const { url, title, layout, height, page, download, print } = settings;
+	const {
+		url,
+		title,
+		layout,
+		height,
+		page,
+		download,
+		print,
+		toolbar,
+		toolbar_show: toolbarShow,
+		sidebar,
+		display,
+	} = settings;
 
 	useEffect( () => {
 		const data = window.perfpdfEditor && window.perfpdfEditor.loader;
@@ -91,6 +107,10 @@ export default function Preview( { settings } ) {
 			page,
 			download,
 			print,
+			toolbar,
+			toolbar_show: toolbarShow,
+			sidebar,
+			display,
 		} );
 		host.current.appendChild( figure );
 		let viewer = null;
@@ -127,7 +147,32 @@ export default function Preview( { settings } ) {
 			}
 			figure.remove();
 		};
-	}, [ url, title, layout, height, page, download, print ] );
+	}, [
+		url,
+		title,
+		layout,
+		height,
+		page,
+		download,
+		print,
+		toolbar,
+		toolbarShow,
+		sidebar,
+		display,
+	] );
 
-	return el( 'div', { ref: host } );
+	return el(
+		'div',
+		null,
+		el( 'div', { ref: host } ),
+		display === 'popup' &&
+			el(
+				'p',
+				null,
+				__(
+					'On the page this opens in a pop-up.',
+					'performant-pdf-viewer'
+				)
+			)
+	);
 }

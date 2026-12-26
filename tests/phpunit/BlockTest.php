@@ -84,9 +84,35 @@ class BlockTest extends WP_UnitTestCase {
 			$this->assertArrayHasKey( $name, $type->attributes );
 			$this->assertArrayNotHasKey( 'default', $type->attributes[ $name ] );
 		}
+		$enums = array(
+			'toolbar'      => array( 'top', 'bottom', 'both', 'none' ),
+			'toolbar_show' => array( 'always', 'hover' ),
+			'sidebar'      => array( 'closed', 'open', 'hide' ),
+			'display'      => array( 'inline', 'popup' ),
+		);
+		foreach ( $enums as $name => $values ) {
+			$this->assertSame( $values, $type->attributes[ $name ]['enum'] );
+			$this->assertArrayNotHasKey( 'default', $type->attributes[ $name ] );
+		}
 		$this->assertSame( array( 'wide', 'full' ), $type->supports['align'] );
 		$this->assertTrue( $type->supports['spacing']['margin'] );
 		$this->assertFalse( $type->supports['html'] );
+	}
+
+	public function test_new_settings_render_and_fall_back_to_site_defaults() {
+		$id       = $this->pdf();
+		$defaults = ViewerSettings::site_defaults();
+
+		$data = $this->data_of( $this->render( '{"id":' . $id . ',"toolbar":"bottom","display":"popup"}' ) );
+		$this->assertSame( 'bottom', $data['toolbar'] );
+		$this->assertSame( 'popup', $data['display'] );
+		$this->assertSame( $defaults['toolbar_show'], $data['toolbar_show'] );
+		$this->assertSame( $defaults['sidebar'], $data['sidebar'] );
+
+		$data = $this->data_of( $this->render( '{"id":' . $id . '}' ) );
+		foreach ( array( 'toolbar', 'toolbar_show', 'sidebar', 'display' ) as $name ) {
+			$this->assertSame( $defaults[ $name ], $data[ $name ] );
+		}
 	}
 
 	public function test_renders_waiting_figure_once() {
