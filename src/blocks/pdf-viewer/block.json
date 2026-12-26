@@ -14,6 +14,10 @@
 		"page": { "type": "integer" },
 		"download": { "type": "boolean" },
 		"print": { "type": "boolean" },
+		"toolbar": { "type": "string", "enum": [ "top", "bottom", "both", "none" ] },
+		"toolbar_show": { "type": "string", "enum": [ "always", "hover" ] },
+		"sidebar": { "type": "string", "enum": [ "closed", "open", "hide" ] },
+		"display": { "type": "string", "enum": [ "inline", "popup" ] },
 		"url": { "type": "string", "source": "attribute", "selector": "a", "attribute": "href" },
 		"text": { "type": "string", "source": "html", "selector": "a" }
 	},

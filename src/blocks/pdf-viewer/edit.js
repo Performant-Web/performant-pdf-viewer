@@ -76,6 +76,22 @@ function flagControl( label, value, onChange ) {
 	} );
 }
 
+function choiceControl( label, value, choices, onChange ) {
+	return el( SelectControl, {
+		label,
+		value: value || '',
+		options: [
+			{
+				label: __( 'Use site default', 'performant-pdf-viewer' ),
+				value: '',
+			},
+			...choices,
+		],
+		onChange: ( next ) => onChange( next || undefined ),
+		__nextHasNoMarginBottom: true,
+	} );
+}
+
 function splitHeight( height ) {
 	const match = /^(\d+)(px|vh)$/.exec( height || '' );
 	return match ? [ match[ 1 ], match[ 2 ] ] : [ '', 'px' ];
@@ -163,7 +179,20 @@ function HeightControl( { height, setAttributes } ) {
 }
 
 export default function Edit( { attributes, setAttributes } ) {
-	const { id, url, text, layout, height, page, download, print } = attributes;
+	const {
+		id,
+		url,
+		text,
+		layout,
+		height,
+		page,
+		download,
+		print,
+		toolbar,
+		toolbar_show: toolbarShow,
+		sidebar,
+		display,
+	} = attributes;
 	const blockProps = useBlockProps();
 	const media = useSelect(
 		( select ) => {
@@ -245,7 +274,18 @@ export default function Edit( { attributes, setAttributes } ) {
 	} else {
 		body = el( Preview, {
 			settings: effectiveSettings(
-				{ url, layout, height, page, download, print },
+				{
+					url,
+					layout,
+					height,
+					page,
+					download,
+					print,
+					toolbar,
+					toolbar_show: toolbarShow,
+					sidebar,
+					display,
+				},
 				( window.perfpdfEditor || {} ).defaults || {},
 				text
 			),
@@ -314,6 +354,87 @@ export default function Edit( { attributes, setAttributes } ) {
 					__( 'Print button', 'performant-pdf-viewer' ),
 					print,
 					( v ) => setAttributes( { print: v } )
+				),
+				choiceControl(
+					__( 'Toolbar position', 'performant-pdf-viewer' ),
+					toolbar,
+					[
+						{
+							label: __( 'Top', 'performant-pdf-viewer' ),
+							value: 'top',
+						},
+						{
+							label: __( 'Bottom', 'performant-pdf-viewer' ),
+							value: 'bottom',
+						},
+						{
+							label: __( 'Both', 'performant-pdf-viewer' ),
+							value: 'both',
+						},
+						{
+							label: __( 'None', 'performant-pdf-viewer' ),
+							value: 'none',
+						},
+					],
+					( v ) => setAttributes( { toolbar: v } )
+				),
+				choiceControl(
+					__( 'Toolbar visibility', 'performant-pdf-viewer' ),
+					toolbarShow,
+					[
+						{
+							label: __( 'Always shown', 'performant-pdf-viewer' ),
+							value: 'always',
+						},
+						{
+							label: __(
+								'Show on hover or focus',
+								'performant-pdf-viewer'
+							),
+							value: 'hover',
+						},
+					],
+					( v ) => setAttributes( { toolbar_show: v } )
+				),
+				choiceControl(
+					__( 'Sidebar', 'performant-pdf-viewer' ),
+					sidebar,
+					[
+						{
+							label: __(
+								'Closed, with a button',
+								'performant-pdf-viewer'
+							),
+							value: 'closed',
+						},
+						{
+							label: __(
+								'Open at the start',
+								'performant-pdf-viewer'
+							),
+							value: 'open',
+						},
+						{
+							label: __( 'No sidebar', 'performant-pdf-viewer' ),
+							value: 'hide',
+						},
+					],
+					( v ) => setAttributes( { sidebar: v } )
+				),
+				choiceControl(
+					__( 'Display', 'performant-pdf-viewer' ),
+					display,
+					[
+						{
+							label: __( 'On the page', 'performant-pdf-viewer' ),
+							value: 'inline',
+						},
+						{
+							label: __( 'In a pop-up', 'performant-pdf-viewer' ),
+							value: 'popup',
+						},
+					],
+					( v ) => setAttributes( { display: v } )
 				)
 			)
 		),

@@ -99,6 +99,35 @@ test.describe( 'PDF Viewer block (editor)', () => {
 		expect( errors ).toEqual( [] );
 	} );
 
+	test( 'toolbar and display controls: comment attributes only, and the pop-up note', async ( { admin, editor, page, requestUtils } ) => {
+		const pdf = await labPdf( requestUtils, 'report.pdf' );
+		await admin.createNewPost( { title: 'Controls test', showWelcomeGuide: false } as never );
+		await editor.setContent( markup( pdf.id, pdf.url ) );
+		await editor.canvas.locator( '.wp-block-performant-pdf-viewer' ).click();
+		await editor.openDocumentSettingsSidebar();
+
+		const raw = async () => {
+			await editor.saveDraft();
+			const post = await page.evaluate( () => ( window as never as { wp: { data: { select: ( s: string ) => { getCurrentPostId: () => number } } } } ).wp.data.select( 'core/editor' ).getCurrentPostId() );
+			const saved = await requestUtils.rest( { path: `/wp/v2/posts/${ post }`, params: { context: 'edit' } } );
+			return ( saved as { content: { raw: string } } ).content.raw.replace( /\n/g, '' );
+		};
+		const figure = `<figure class="wp-block-performant-pdf-viewer"><a href="${ pdf.url }">Annual report 2026</a></figure>`;
+
+		await page.getByLabel( 'Toolbar position' ).selectOption( 'bottom' );
+		let content = await raw();
+		expect( content ).toContain( '"toolbar":"bottom"' );
+		expect( content ).toContain( figure );
+
+		await page.getByLabel( 'Toolbar position' ).selectOption( '' );
+		content = await raw();
+		expect( content ).not.toContain( 'toolbar' );
+		expect( content ).toContain( figure );
+
+		await page.getByLabel( 'Display', { exact: true } ).selectOption( 'popup' );
+		await expect( editor.canvas.getByText( 'On the page this opens in a pop-up.' ) ).toBeVisible();
+	} );
+
 	test( 'live preview: a file that fails shows the error text and the editor sentence', async ( { admin, editor, page, requestUtils } ) => {
 		const pdf = await labPdf( requestUtils, 'report.pdf' );
 		const errors: string[] = [];

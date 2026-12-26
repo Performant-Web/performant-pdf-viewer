@@ -55,7 +55,7 @@ final class Block {
 		$id  = absint( $attributes['id'] ?? 0 );
 		$own = array_intersect_key(
 			$attributes,
-			array_flip( array( 'layout', 'height', 'page', 'download', 'print' ) )
+			array_flip( array( 'layout', 'height', 'page', 'download', 'print', 'toolbar', 'toolbar_show', 'sidebar', 'display' ) )
 		);
 
 		// The class and style the supports built, without the block's own class (Markup prints it).
