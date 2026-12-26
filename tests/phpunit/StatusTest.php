@@ -33,6 +33,10 @@ class StatusTest extends WP_UnitTestCase {
 		'height',
 		'download',
 		'print',
+		'toolbar',
+		'toolbar_show',
+		'sidebar',
+		'display',
 		'keep_data',
 		'library',
 		'uploads_same_site',
@@ -193,6 +197,10 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertContains( 'plugins_same_site: yes', $lines );
 		$this->assertContains( 'pdf_count: 1', $lines );
 		$this->assertContains( 'download: shown', $lines );
+		$this->assertContains( 'toolbar: top', $lines );
+		$this->assertContains( 'toolbar_show: always', $lines );
+		$this->assertContains( 'sidebar: closed', $lines );
+		$this->assertContains( 'display: inline', $lines );
 		foreach ( array( 'Annual report 2026', 'report.pdf', 'cdn.example.test', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) as $private ) {
 			$this->assertStringNotContainsString( $private, $text );
 		}
@@ -205,11 +213,16 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( 'Performant PDF Viewer', $info['performant-pdf-viewer']['label'] );
 		$fields = $info['performant-pdf-viewer']['fields'];
 		$this->assertSame(
-			array( 'plugin_version', 'pdfjs_version', 'layout', 'height', 'download', 'print', 'keep_data', 'library', 'uploads_same_site', 'plugins_same_site', 'pdf_count' ),
+			array( 'plugin_version', 'pdfjs_version', 'layout', 'height', 'download', 'print', 'toolbar', 'toolbar_show', 'sidebar', 'display', 'keep_data', 'library', 'uploads_same_site', 'plugins_same_site', 'pdf_count' ),
 			array_keys( $fields )
 		);
 		$this->assertSame( 'shown', $fields['download']['debug'] );
 		$this->assertSame( 'Shown', $fields['download']['value'] );
+		$this->assertSame( 'top', $fields['toolbar']['debug'] );
+		$this->assertSame( 'Top', $fields['toolbar']['value'] );
+		$this->assertSame( 'Always shown', $fields['toolbar_show']['value'] );
+		$this->assertSame( 'Closed, with a button', $fields['sidebar']['value'] );
+		$this->assertSame( 'On the page', $fields['display']['value'] );
 		$this->assertSame( '4.0.1', $fields['pdfjs_version']['value'] );
 	}
 

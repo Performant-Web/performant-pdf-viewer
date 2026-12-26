@@ -179,6 +179,22 @@ final class Screen {
 						<th scope="row"><?php esc_html_e( 'Print button', 'performant-pdf-viewer' ); ?></th>
 						<td><?php self::flag_radios( 'print', (bool) $settings['print'] ); ?></td>
 					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Toolbar position', 'performant-pdf-viewer' ); ?></th>
+						<td><?php self::radios( 'toolbar', (string) $settings['toolbar'], Status::choices( 'toolbar' ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Toolbar visibility', 'performant-pdf-viewer' ); ?></th>
+						<td><?php self::radios( 'toolbar_show', (string) $settings['toolbar_show'], Status::choices( 'toolbar_show' ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Sidebar', 'performant-pdf-viewer' ); ?></th>
+						<td><?php self::radios( 'sidebar', (string) $settings['sidebar'], Status::choices( 'sidebar' ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Display', 'performant-pdf-viewer' ); ?></th>
+						<td><?php self::radios( 'display', (string) $settings['display'], Status::choices( 'display' ) ); ?></td>
+					</tr>
 				</table>
 				<p><?php esc_html_e( "A viewer's own settings, chosen in the block or the shortcode, win over these.", 'performant-pdf-viewer' ); ?></p>
 				<p>

@@ -191,6 +191,10 @@ final class Status {
 			'height'            => (string) $defaults['height'],
 			'download'          => $defaults['download'] ? 'shown' : 'hidden',
 			'print'             => $defaults['print'] ? 'shown' : 'hidden',
+			'toolbar'           => (string) $defaults['toolbar'],
+			'toolbar_show'      => (string) $defaults['toolbar_show'],
+			'sidebar'           => (string) $defaults['sidebar'],
+			'display'           => (string) $defaults['display'],
 			'keep_data'         => get_option( Lifecycle::KEEP_OPTION ) ? 'yes' : 'no',
 			'library'           => null === $library['problem'] ? 'ok' : 'error: ' . $library['problem'],
 			'uploads_same_site' => Attachment::is_same_site_url( self::uploads_url() ) ? 'yes' : 'no',
@@ -254,6 +258,10 @@ final class Status {
 			'height'            => __( 'Default height', 'performant-pdf-viewer' ),
 			'download'          => __( 'Download button', 'performant-pdf-viewer' ),
 			'print'             => __( 'Print button', 'performant-pdf-viewer' ),
+			'toolbar'           => __( 'Toolbar position', 'performant-pdf-viewer' ),
+			'toolbar_show'      => __( 'Toolbar visibility', 'performant-pdf-viewer' ),
+			'sidebar'           => __( 'Sidebar', 'performant-pdf-viewer' ),
+			'display'           => __( 'Display', 'performant-pdf-viewer' ),
 			'keep_data'         => __( 'Keep settings when deleted', 'performant-pdf-viewer' ),
 			'library'           => __( 'Viewer files', 'performant-pdf-viewer' ),
 			'uploads_same_site' => __( 'Media Library files on this site', 'performant-pdf-viewer' ),
@@ -278,7 +286,41 @@ final class Status {
 			'scroll'  => __( 'Scroll', 'performant-pdf-viewer' ),
 			'page'    => __( 'Page by page', 'performant-pdf-viewer' ),
 		);
+		foreach ( array( 'toolbar', 'toolbar_show', 'sidebar', 'display' ) as $key ) {
+			$words += self::choices( $key );
+		}
 		return $words[ $value ] ?? $value;
+	}
+
+	/**
+	 * The words for each allowed value of a v0.2 setting, in the order the settings screen lists them (SPEC F12).
+	 *
+	 * @param string $key toolbar, toolbar_show, sidebar or display.
+	 * @return array<string, string> Slug => translated label.
+	 */
+	public static function choices( string $key ): array {
+		$all = array(
+			'toolbar'      => array(
+				'top'    => __( 'Top', 'performant-pdf-viewer' ),
+				'bottom' => __( 'Bottom', 'performant-pdf-viewer' ),
+				'both'   => __( 'Both', 'performant-pdf-viewer' ),
+				'none'   => __( 'None', 'performant-pdf-viewer' ),
+			),
+			'toolbar_show' => array(
+				'always' => __( 'Always shown', 'performant-pdf-viewer' ),
+				'hover'  => __( 'Show on hover or focus', 'performant-pdf-viewer' ),
+			),
+			'sidebar'      => array(
+				'closed' => __( 'Closed, with a button', 'performant-pdf-viewer' ),
+				'open'   => __( 'Open at the start', 'performant-pdf-viewer' ),
+				'hide'   => __( 'No sidebar', 'performant-pdf-viewer' ),
+			),
+			'display'      => array(
+				'inline' => __( 'On the page', 'performant-pdf-viewer' ),
+				'popup'  => __( 'In a pop-up', 'performant-pdf-viewer' ),
+			),
+		);
+		return $all[ $key ] ?? array();
 	}
 
 	/**
