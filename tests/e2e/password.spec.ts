@@ -64,7 +64,8 @@ test.describe( 'A PDF that needs a password', () => {
 		expect( messages.join( '\n' ) ).not.toContain( WRONG );
 		const stored = await seen.storage();
 		expect( JSON.stringify( stored ) ).not.toContain( WRONG );
-		expect( stored.cookies ).toEqual( [] );
+		// The test is logged in as admin, so cookies exist; none of them holds the password.
+		expect( JSON.stringify( await page.context().cookies() ) ).not.toContain( WRONG );
 		expect( await page.evaluate( () => document.documentElement.outerHTML ) ).not.toContain( WRONG );
 	} );
 
