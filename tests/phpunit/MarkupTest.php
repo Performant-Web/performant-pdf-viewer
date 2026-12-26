@@ -188,6 +188,39 @@ class MarkupTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'link-only', Markup::render( $id, array() ) );
 	}
 
+	public function test_popup_state() {
+		$id  = $this->pdf();
+		$out = Markup::render( $id, array( 'display' => 'popup' ) );
+		$this->assertStringContainsString( 'data-perfpdf-state="popup"', $out );
+		$this->assertStringContainsString( '<p class="perfpdf__open"><button type="button" hidden>Open the PDF: Annual report 2026</button></p>', $out );
+		$this->assertStringContainsString( 'class="perfpdf__link"', $out );
+		$this->assertStringContainsString( 'data-perfpdf="', $out );
+		$this->assertStringNotContainsString( 'perfpdf__stage', $out );
+		$this->assertStringNotContainsString( '--perfpdf-height', $out );
+		$this->assertStringContainsString( 'data-perfpdf-state="waiting"', Markup::render( $id, array( 'display' => 'inline' ) ) );
+	}
+
+	public function test_popup_counts_toward_the_cap_and_feed() {
+		$id = $this->pdf();
+		for ( $i = 0; $i < 20; $i++ ) {
+			$this->assertStringContainsString( 'state="popup"', Markup::render( $id, array( 'display' => 'popup' ) ) );
+		}
+		$this->assertStringContainsString( 'state="link-only"', Markup::render( $id, array( 'display' => 'popup' ) ) );
+		Markup::reset();
+		$this->go_to( get_feed_link() );
+		$this->assertStringContainsString( 'state="link-only"', Markup::render( $id, array( 'display' => 'popup' ) ) );
+	}
+
+	public function test_popup_title_is_escaped() {
+		// Post titles are filtered on save for most users; remove that so the markup is what escapes.
+		kses_remove_filters();
+		$id = $this->pdf( '<script>x</script>' );
+		kses_init_filters();
+		$out = Markup::render( $id, array( 'display' => 'popup' ) );
+		$this->assertStringNotContainsString( '<script>', $out );
+		$this->assertStringContainsString( 'Open the PDF: &lt;script&gt;x&lt;/script&gt;', $out );
+	}
+
 	public function test_feed() {
 		$id = $this->pdf();
 		$this->go_to( get_feed_link() );

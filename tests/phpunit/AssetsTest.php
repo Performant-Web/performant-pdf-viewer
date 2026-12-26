@@ -122,6 +122,8 @@ class AssetsTest extends WP_UnitTestCase {
 		foreach ( array( 'download', 'print', 'printBlocked', 'fullScreen', 'exitFullScreen' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
+		$this->assertSame( 'popup.js?ver=' . PERFPDF_VERSION, $data['modules']['popup'] );
+		$this->assertNotEmpty( $data['labels']['openPopup'] );
 		$this->assertLessThan( 3072, strlen( wp_json_encode( $data ) ) );
 	}
 

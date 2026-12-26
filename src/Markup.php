@@ -43,7 +43,11 @@ final class Markup {
 		++self::$waiting;
 		Assets::enqueue();
 
-		return self::waiting_figure( $pdf, ViewerSettings::for_viewer( $own, $id ), $wrapper );
+		$settings = ViewerSettings::for_viewer( $own, $id );
+
+		return 'popup' === $settings['display']
+			? self::popup_figure( $pdf, $settings, $wrapper )
+			: self::waiting_figure( $pdf, $settings, $wrapper );
 	}
 
 	/**
@@ -117,7 +121,46 @@ final class Markup {
 	 * @param array<string, mixed> $wrapper  Block wrapper class and style.
 	 */
 	private static function waiting_figure( Attachment $pdf, array $settings, array $wrapper ): string {
-		$data = array(
+		$data = self::viewer_data( $pdf, $settings );
+		$size = $pdf->size_text();
+		/* translators: %s: the file size, e.g. "1.2 MB". */
+		$kind = null === $size ? __( 'PDF', 'performant-pdf-viewer' ) : sprintf( __( 'PDF, %s', 'performant-pdf-viewer' ), $size );
+
+		$extra  = ' data-perfpdf="' . esc_attr( (string) wp_json_encode( $data ) ) . '"';
+		$height = '--perfpdf-height:' . $settings['height'];
+
+		return self::figure_open( 'waiting', $wrapper, $extra, $height )
+			. '<div class="perfpdf__stage"><p class="perfpdf__placeholder">' . esc_html( $pdf->title() ) . '<br>' . esc_html( $kind ) . '</p></div>'
+			. self::link( $pdf )
+			. '</figure>';
+	}
+
+	/**
+	 * State 11: a hidden button (the loader unhides it), then the plain link. No stage, no reserved height.
+	 *
+	 * @param Attachment           $pdf      The PDF.
+	 * @param array<string, mixed> $settings The viewer's cleaned settings.
+	 * @param array<string, mixed> $wrapper  Block wrapper class and style.
+	 */
+	private static function popup_figure( Attachment $pdf, array $settings, array $wrapper ): string {
+		$extra = ' data-perfpdf="' . esc_attr( (string) wp_json_encode( self::viewer_data( $pdf, $settings ) ) ) . '"';
+		$label = Assets::labels()['openPopup'];
+
+		return self::figure_open( 'popup', $wrapper, $extra )
+			. '<p class="perfpdf__open"><button type="button" hidden>' . esc_html( sprintf( $label, $pdf->title() ) ) . '</button></p>'
+			. self::link( $pdf )
+			. '</figure>';
+	}
+
+	/**
+	 * What the viewer needs to start, printed in `data-perfpdf`.
+	 *
+	 * @param Attachment           $pdf      The PDF.
+	 * @param array<string, mixed> $settings The viewer's cleaned settings.
+	 * @return array<string, mixed>
+	 */
+	private static function viewer_data( Attachment $pdf, array $settings ): array {
+		return array(
 			'url'          => $pdf->url(),
 			'title'        => $pdf->title(),
 			'layout'       => $settings['layout'],
@@ -130,17 +173,6 @@ final class Markup {
 			'sidebar'      => $settings['sidebar'],
 			'display'      => $settings['display'],
 		);
-		$size = $pdf->size_text();
-		/* translators: %s: the file size, e.g. "1.2 MB". */
-		$kind = null === $size ? __( 'PDF', 'performant-pdf-viewer' ) : sprintf( __( 'PDF, %s', 'performant-pdf-viewer' ), $size );
-
-		$extra  = ' data-perfpdf="' . esc_attr( (string) wp_json_encode( $data ) ) . '"';
-		$height = '--perfpdf-height:' . $settings['height'];
-
-		return self::figure_open( 'waiting', $wrapper, $extra, $height )
-			. '<div class="perfpdf__stage"><p class="perfpdf__placeholder">' . esc_html( $pdf->title() ) . '<br>' . esc_html( $kind ) . '</p></div>'
-			. self::link( $pdf )
-			. '</figure>';
 	}
 
 	/**
