@@ -43,6 +43,10 @@ test.describe( 'The pop-up', () => {
 			await page.keyboard.press( 'Tab' );
 			expect( await page.evaluate( () => !! document.activeElement?.closest( 'dialog' ) || document.activeElement === document.body ) ).toBe( true );
 		}
+		// Leave the viewer on page 2 so that reopening has to start again at the first page.
+		await box.locator( '.perfpdf__page-field' ).fill( '2' );
+		await box.locator( '.perfpdf__page-field' ).press( 'Enter' );
+		await expect( box.locator( '.perfpdf__page-field' ) ).toHaveValue( '2' );
 		await page.keyboard.press( 'Escape' );
 		await expect( box ).toBeHidden();
 		await expect( button ).toBeFocused();
@@ -50,6 +54,7 @@ test.describe( 'The pop-up', () => {
 		const before = seen.requests.length;
 		await button.click();
 		await expect( box.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		await expect( box.locator( '.perfpdf__page-field' ) ).toHaveValue( '1' );
 		expect( seen.requests.slice( before ).filter( ( r ) => /\.(m?js)\b/.test( r.url ) ) ).toHaveLength( 0 );
 		await box.getByRole( 'button', { name: 'Close' } ).click();
 		await expect( box ).toBeHidden();
