@@ -30,7 +30,8 @@ export function markCurrent( buttons, current ) {
 }
 
 // Draws page `n` into a new canvas inside `button`. A page that can't be drawn leaves the empty named box.
-// Returns { release } which frees the picture (canvas size 0, removed) and stops a drawing in progress.
+// Returns { release, done }: release frees the picture (canvas size 0, removed) and stops a drawing in progress;
+// done settles when the draw finishes or fails, and never rejects (tests await it instead of a timer).
 export function drawThumbnail( button, pdf, n, env = globalThis ) {
 	const state = { canvas: null, task: null, released: false };
 	const release = () => {
@@ -43,7 +44,7 @@ export function drawThumbnail( button, pdf, n, env = globalThis ) {
 			state.canvas = null;
 		}
 	};
-	( async () => {
+	const done = ( async () => {
 		const page = await pdf.getPage( n );
 		if ( state.released ) {
 			return;
@@ -72,7 +73,7 @@ export function drawThumbnail( button, pdf, n, env = globalThis ) {
 			release();
 		}
 	} );
-	return { release };
+	return { release, done };
 }
 
 const fill = ( text, ...values ) => {

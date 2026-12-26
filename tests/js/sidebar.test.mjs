@@ -69,7 +69,7 @@ test( 'markCurrent puts aria-current on one button and moves it', () => {
 test( 'a thumbnail is at most 160 CSS pixels wide and release frees the canvas', async () => {
 	const f = fakeButton();
 	const thumb = drawThumbnail( f.button, f.pdf, 1, { devicePixelRatio: 1 } );
-	await new Promise( ( r ) => setTimeout( r, 5 ) );
+	await thumb.done;
 	assert.equal( f.children.length, 1 );
 	assert.equal( f.canvases[ 0 ].style.width, '160px' );
 	thumb.release();
@@ -80,8 +80,8 @@ test( 'a thumbnail is at most 160 CSS pixels wide and release frees the canvas',
 
 test( 'a thumbnail whose render rejects becomes an empty named box', async () => {
 	const f = fakeButton( { reject: true } );
-	drawThumbnail( f.button, f.pdf, 1, { devicePixelRatio: 1 } );
-	await new Promise( ( r ) => setTimeout( r, 5 ) );
+	const thumb = drawThumbnail( f.button, f.pdf, 1, { devicePixelRatio: 1 } );
+	await thumb.done;
 	assert.equal( f.children.length, 0 );
 	assert.equal( f.canvases[ 0 ].width, 0 );
 } );
