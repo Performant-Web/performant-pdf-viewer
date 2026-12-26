@@ -45,7 +45,12 @@ function build( document ) {
 		},
 		true
 	);
-	box.addEventListener( 'close', tidy );
+	// A close event can arrive after a new open() has shown another figure; only tidy when nothing is open.
+	box.addEventListener( 'close', () => {
+		if ( ! box.open ) {
+			tidy();
+		}
+	} );
 	document.body.appendChild( box );
 	return box;
 }
@@ -63,6 +68,8 @@ export function open( button, figure, data ) {
 	const settings = JSON.parse( figure.getAttribute( 'data-perfpdf' ) );
 	dialog = dialog || build( document );
 	if ( dialog.open ) {
+		// Tidy now, synchronously: the close event that would do it arrives after the new figure is shown.
+		tidy();
 		dialog.close();
 	}
 	opener = button;
@@ -90,15 +97,15 @@ export function open( button, figure, data ) {
 	dialog.showModal();
 	close.focus();
 
+	// Import and open failures end the same way (#111): error-load, the message and the kept link. Nothing
+	// rejects to loader.js, which would hide the opener button.
+	const showError = () => {
+		shown.setAttribute( 'data-perfpdf-state', 'error-load' );
+		const status = make( document, 'p' );
+		status.setAttribute( 'role', 'status' );
+		status.textContent = labels.errorLoad;
+		shown.querySelector( '.perfpdf__stage' ).appendChild( status );
+	};
 	viewer = import( data.base + data.modules.viewer );
-	return viewer.then(
-		( mod ) => mod.open( shown, data ),
-		() => {
-			shown.setAttribute( 'data-perfpdf-state', 'error-load' );
-			const status = make( document, 'p' );
-			status.setAttribute( 'role', 'status' );
-			status.textContent = labels.errorLoad;
-			shown.querySelector( '.perfpdf__stage' ).appendChild( status );
-		}
-	);
+	return viewer.then( ( mod ) => mod.open( shown, data ) ).catch( showError );
 }
