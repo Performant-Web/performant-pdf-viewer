@@ -107,6 +107,26 @@ test( 'password.pdf, broken.pdf, cjk.pdf', () => {
 	assert.ok( latin( 'cjk.pdf' ).includes( '/STSong-Light' ) );
 } );
 
+test( 'contents-12.pdf has its four outline entries, outline-2000.pdf 2,000', () => {
+	const entries = ( name ) => {
+		const all = objects( name );
+		const pageNumber = {};
+		let n = 0;
+		const kids = /\/Kids \[ ([^\]]*)\]/.exec( Object.values( all ).map( ( b ) => b.toString( 'latin1' ) ).find( ( b ) => b.includes( '/Type /Pages' ) ) )[ 1 ];
+		for ( const m of kids.matchAll( /(\d+) 0 R/g ) ) pageNumber[ m[ 1 ] ] = ++n;
+		return Object.values( all )
+			.map( ( b ) => /\/Title \((.*?)\) \/Parent (\d+) 0 R \/Dest \[ (\d+) 0 R/.exec( b.toString( 'latin1' ) ) )
+			.filter( Boolean )
+			.map( ( m ) => ( { title: m[ 1 ], parent: m[ 2 ], page: pageNumber[ m[ 3 ] ] } ) );
+	};
+	const small = entries( 'contents-12.pdf' );
+	assert.deepEqual( small.map( ( e ) => [ e.title, e.page ] ), [ [ 'Section 1.1', 6 ], [ 'Introduction', 1 ], [ 'Chapter 1', 4 ], [ 'Chapter 2', 9 ] ].sort( ( a, b ) => small.findIndex( ( e ) => e.title === a[ 0 ] ) - small.findIndex( ( e ) => e.title === b[ 0 ] ) ) );
+	const big = entries( 'outline-2000.pdf' );
+	assert.equal( big.length, 2000 );
+	assert.deepEqual( [ big[ 0 ].page, big[ 1 ].page ].sort(), [ 1, 2 ] );
+	for ( const name of [ 'report.pdf', 'text-12.pdf', 'long-200.pdf' ] ) assert.ok( ! latin( name ).includes( '/Outlines' ) );
+} );
+
 test( 'a second run is byte-identical', () => {
 	const again = mkdtempSync( join( tmpdir(), 'perfpdf-lab-' ) );
 	run( again );

@@ -128,9 +128,31 @@ function document( count, opts = {} ) {
 		);
 	}
 	pdf.set( pages, `<< /Type /Pages /Count ${ count } /Kids [ ${ pageIds.map( ( i ) => `${ i } 0 R` ).join( ' ' ) } ] >>` );
-	const root = pdf.add( `<< /Type /Catalog /Pages ${ pages } 0 R >>` );
+	const outlines = opts.outline ? outlineTree( pdf, opts.outline, pageIds ) : null;
+	const root = pdf.add( `<< /Type /Catalog /Pages ${ pages } 0 R${ outlines ? ` /Outlines ${ outlines } 0 R` : '' } >>` );
 	const info = opts.title ? pdf.add( `<< /Title (${ opts.title }) >>` ) : null;
 	return { pdf, pageIds, build: () => pdf.build( root, info ) };
+}
+
+/** An outline (bookmarks) from [ { title, page, children? } ]: returns the outline root's object number. */
+function outlineTree( pdf, entries, pageIds ) {
+	const count = ( list ) => list.reduce( ( sum, e ) => sum + 1 + count( e.children ?? [] ), 0 );
+	const make = ( list, parent ) => {
+		const ids = list.map( () => pdf.reserve() );
+		list.forEach( ( entry, i ) => {
+			const kids = entry.children?.length ? make( entry.children, ids[ i ] ) : null;
+			pdf.set(
+				ids[ i ],
+				`<< /Title (${ entry.title }) /Parent ${ parent } 0 R /Dest [ ${ pageIds[ entry.page - 1 ] } 0 R /Fit ]` +
+					`${ i > 0 ? ` /Prev ${ ids[ i - 1 ] } 0 R` : '' }${ i < ids.length - 1 ? ` /Next ${ ids[ i + 1 ] } 0 R` : '' }` +
+					`${ kids ? ` /First ${ kids[ 0 ] } 0 R /Last ${ kids[ kids.length - 1 ] } 0 R /Count ${ count( entry.children ) }` : '' } >>`
+			);
+		} );
+		return ids;
+	};
+	const root = pdf.reserve();
+	const top = make( entries, root );
+	return pdf.set( root, `<< /Type /Outlines /First ${ top[ 0 ] } 0 R /Last ${ top[ top.length - 1 ] } 0 R /Count ${ count( entries ) } >>` );
 }
 
 const grayImage = ( pdf, w, h, fill ) =>
@@ -164,6 +186,24 @@ function text12() {
 			}
 			return null;
 		},
+	} ).build();
+}
+
+function contents12() {
+	return document( 12, {
+		lines: ( n ) => [ `Page ${ n }` ],
+		outline: [
+			{ title: 'Introduction', page: 1 },
+			{ title: 'Chapter 1', page: 4, children: [ { title: 'Section 1.1', page: 6 } ] },
+			{ title: 'Chapter 2', page: 9 },
+		],
+	} ).build();
+}
+
+function outline2000() {
+	return document( 2, {
+		lines: ( n ) => [ `Page ${ n }` ],
+		outline: Array.from( { length: 2000 }, ( _, i ) => ( { title: `Entry ${ i + 1 }`, page: ( i % 2 ) + 1 } ) ),
 	} ).build();
 }
 
@@ -214,6 +254,8 @@ export function makeAll( out, withBig = false ) {
 		'password.pdf': password(),
 		'broken.pdf': t12.subarray( 0, Math.floor( t12.length / 2 ) ),
 		'cjk.pdf': cjk(),
+		'contents-12.pdf': contents12(),
+		'outline-2000.pdf': outline2000(),
 	};
 	if ( withBig ) files[ 'big-100.pdf' ] = big();
 	for ( const [ name, bytes ] of Object.entries( files ) ) writeFileSync( join( out, name ), bytes );

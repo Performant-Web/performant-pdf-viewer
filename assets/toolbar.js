@@ -579,6 +579,7 @@ function addSidebar( o ) {
 						goTo: o.goTo,
 						eventBus: o.eventBus,
 						current: o.current(),
+						linkTarget: options.linkTarget,
 					} )
 				);
 			await loaded;

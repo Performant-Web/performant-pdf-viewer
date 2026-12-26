@@ -430,6 +430,7 @@ async function show( figure, data, parts ) {
 			toolbar: settings.toolbar,
 			toolbarShow: settings.toolbar_show,
 			sidebar: settings.sidebar,
+			linkTarget: data.linkTarget,
 			sidebarModule: data.base + ( data.modules.sidebar || 'sidebar.js' ),
 			fullscreenModule:
 				data.base + ( data.modules.fullscreen || 'fullscreen.js' ),

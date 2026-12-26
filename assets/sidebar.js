@@ -82,6 +82,83 @@ const fill = ( text, ...values ) => {
 	);
 };
 
+// The web address schemes an outline entry may open: the ones PDF.js lets a link use (SPEC §13 v0.2).
+const SCHEMES = [ 'http:', 'https:', 'ftp:', 'mailto:', 'tel:' ];
+
+export function isAllowedUrl( url ) {
+	try {
+		return SCHEMES.includes( new URL( String( url ) ).protocol );
+	} catch {
+		return false;
+	}
+}
+
+// The page (from 1) a destination goes to, or null. Named destinations are looked up in the document.
+async function pageOf( pdf, dest ) {
+	const explicit =
+		typeof dest === 'string' ? await pdf.getDestination( dest ) : dest;
+	const ref = Array.isArray( explicit ) ? explicit[ 0 ] : null;
+	if ( Number.isInteger( ref ) ) {
+		return ref + 1;
+	}
+	return ref ? ( await pdf.getPageIndex( ref ) ) + 1 : null;
+}
+
+// The outline as { title, page, url, items }, in its own order. page and url are null when not worked out.
+export async function resolveOutline( pdf, items ) {
+	return Promise.all(
+		items.map( async ( item ) => {
+			let page = null;
+			if ( ! item.url && item.dest ) {
+				page = await pageOf( pdf, item.dest ).catch( () => null );
+			}
+			return {
+				title: String( item.title ?? '' ),
+				page: page > 0 && page <= pdf.numPages ? page : null,
+				url: item.url && isAllowedUrl( item.url ) ? item.url : null,
+				items: await resolveOutline( pdf, item.items || [] ),
+			};
+		} )
+	);
+}
+
+// Nested lists for a resolved outline. Names are text, never markup. goTo( n ) goes to a page.
+export function renderOutline( nodes, document, { goTo, labels, linkTarget } ) {
+	const ul = document.createElement( 'ul' );
+	nodes.forEach( ( node ) => {
+		const li = document.createElement( 'li' );
+		let entry;
+		if ( node.page ) {
+			entry = document.createElement( 'button' );
+			entry.type = 'button';
+			entry.addEventListener( 'click', () => goTo( node.page ) );
+		} else if ( node.url ) {
+			entry = document.createElement( 'a' );
+			entry.href = node.url;
+			entry.rel = 'noopener noreferrer';
+			if ( linkTarget !== 'same' ) {
+				entry.target = '_blank';
+			}
+		} else {
+			entry = document.createElement( 'span' );
+		}
+		entry.className = 'perfpdf__outline-entry';
+		entry.textContent = node.title;
+		li.appendChild( entry );
+		if ( node.items.length ) {
+			li.appendChild(
+				renderOutline( node.items, document, {
+					goTo,
+					labels,
+					linkTarget,
+				} )
+			);
+		}
+		ul.appendChild( li );
+	} );
+	return ul;
+}
+
 // panel: the element toolbar.js made; goTo( n ) goes to a page and announces it.
 export function createSidebar( {
 	panel,
@@ -90,6 +167,7 @@ export function createSidebar( {
 	goTo,
 	eventBus,
 	current,
+	linkTarget,
 } ) {
 	const document = panel.ownerDocument;
 	const header = document.createElement( 'div' );
@@ -100,6 +178,13 @@ export function createSidebar( {
 	pagesTab.textContent = labels.pages;
 	pagesTab.setAttribute( 'aria-pressed', 'true' );
 	header.appendChild( pagesTab );
+	const contentsTab = document.createElement( 'button' );
+	contentsTab.type = 'button';
+	contentsTab.className = 'perfpdf__sidebar-tab';
+	contentsTab.textContent = labels.contents;
+	contentsTab.setAttribute( 'aria-pressed', 'false' );
+	contentsTab.hidden = true;
+	header.appendChild( contentsTab );
 
 	const list = document.createElement( 'div' );
 	list.className = 'perfpdf__thumbs';
@@ -114,7 +199,47 @@ export function createSidebar( {
 		buttons.push( button );
 		list.appendChild( button );
 	}
-	panel.append( header, list );
+	const outline = document.createElement( 'div' );
+	outline.className = 'perfpdf__outline';
+	outline.hidden = true;
+	panel.append( header, list, outline );
+
+	const showTab = ( contents ) => {
+		list.hidden = contents;
+		outline.hidden = ! contents;
+		pagesTab.setAttribute( 'aria-pressed', String( ! contents ) );
+		contentsTab.setAttribute( 'aria-pressed', String( contents ) );
+	};
+	pagesTab.addEventListener( 'click', () => showTab( false ) );
+	// Asked once, now, only to decide whether Contents is shown; the list is built on the first press.
+	const asked = Promise.resolve().then( () => pdf.getOutline() );
+	asked
+		.then( ( items ) => {
+			contentsTab.hidden = ! items?.length;
+		} )
+		.catch( () => {} );
+	let built = false;
+	contentsTab.addEventListener( 'click', async () => {
+		if ( ! built ) {
+			built = true;
+			try {
+				outline.appendChild(
+					renderOutline(
+						await resolveOutline( pdf, ( await asked ) || [] ),
+						document,
+						{ goTo, labels, linkTarget }
+					)
+				);
+			} catch {
+				// An outline that can't be read is no outline: the Pages list stays.
+				built = false;
+				contentsTab.hidden = true;
+				showTab( false );
+				return;
+			}
+		}
+		showTab( true );
+	} );
 
 	const free = ( n ) => {
 		drawn.get( n )?.release();
