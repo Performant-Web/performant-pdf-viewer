@@ -26,3 +26,8 @@ test( 'password.js is 1 KB or less gzipped', () => {
 	const size = gzipped( '../../assets/password.js' );
 	assert.ok( size <= 1024, `password.js is ${ size } bytes gzipped` );
 } );
+
+test( 'popup.js is 2 KB or less gzipped', () => {
+	const size = gzipped( '../../assets/popup.js' );
+	assert.ok( size <= 2048, `popup.js is ${ size } bytes gzipped` );
+} );

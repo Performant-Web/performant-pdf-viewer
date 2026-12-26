@@ -492,7 +492,8 @@ function addFileControls( { document, labels, announce, options, add } ) {
 // ---- Full screen (SPEC F5): last in the table's order; fullscreen.js is loaded on the first press ----
 
 function addFullscreen( { document, labels, figure, options, add } ) {
-	if ( ! options.fullscreenModule ) {
+	// A pop-up already fills the window (SPEC F10).
+	if ( ! options.fullscreenModule || figure.closest( 'dialog' ) ) {
 		return;
 	}
 	const button = make( document, 'button', {
