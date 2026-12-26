@@ -32,12 +32,16 @@ final class Shortcode {
 	public static function render( $atts ): string {
 		$atts = shortcode_atts(
 			array(
-				'id'       => 0,
-				'layout'   => null,
-				'height'   => null,
-				'page'     => null,
-				'download' => null,
-				'print'    => null,
+				'id'           => 0,
+				'layout'       => null,
+				'height'       => null,
+				'page'         => null,
+				'download'     => null,
+				'print'        => null,
+				'toolbar'      => null,
+				'toolbar_show' => null,
+				'sidebar'      => null,
+				'display'      => null,
 			),
 			is_array( $atts ) ? $atts : array(),
 			self::TAG

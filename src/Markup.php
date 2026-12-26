@@ -118,13 +118,17 @@ final class Markup {
 	 */
 	private static function waiting_figure( Attachment $pdf, array $settings, array $wrapper ): string {
 		$data = array(
-			'url'      => $pdf->url(),
-			'title'    => $pdf->title(),
-			'layout'   => $settings['layout'],
-			'height'   => $settings['height'],
-			'page'     => (int) $settings['page'],
-			'download' => (bool) $settings['download'],
-			'print'    => (bool) $settings['print'],
+			'url'          => $pdf->url(),
+			'title'        => $pdf->title(),
+			'layout'       => $settings['layout'],
+			'height'       => $settings['height'],
+			'page'         => (int) $settings['page'],
+			'download'     => (bool) $settings['download'],
+			'print'        => (bool) $settings['print'],
+			'toolbar'      => $settings['toolbar'],
+			'toolbar_show' => $settings['toolbar_show'],
+			'sidebar'      => $settings['sidebar'],
+			'display'      => $settings['display'],
 		);
 		$size = $pdf->size_text();
 		/* translators: %s: the file size, e.g. "1.2 MB". */
