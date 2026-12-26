@@ -124,6 +124,7 @@ class AssetsTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( 'popup.js?ver=' . PERFPDF_VERSION, $data['modules']['popup'] );
 		$this->assertNotEmpty( $data['labels']['openPopup'] );
+		$this->assertSame( 'Close', $data['labels']['close'] );
 		$this->assertLessThan( 3072, strlen( wp_json_encode( $data ) ) );
 	}
 

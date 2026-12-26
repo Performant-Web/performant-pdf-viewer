@@ -366,3 +366,51 @@
 .perfpdf__button--fullscreen[aria-pressed="true"]::before {
 	border-style: solid;
 }
+
+/* The pop-up (SPEC F10): the window less 2vh and 2vw on each side; the stage takes what the Close button and link leave. */
+.perfpdf-popup {
+	position: fixed;
+	inset: 2vh 2vw;
+	box-sizing: border-box;
+	inline-size: 96vw;
+	block-size: 96vh;
+	max-inline-size: none;
+	max-block-size: none;
+	margin: 0;
+	padding: 0.5em;
+	border: 0;
+	background: Canvas;
+	color: CanvasText;
+}
+
+.perfpdf-popup[open] {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+.perfpdf-popup::backdrop {
+	background: rgb(0 0 0 / 0.6);
+}
+
+.perfpdf-popup__close {
+	align-self: flex-end;
+	min-block-size: 44px;
+	min-inline-size: 44px;
+	font: inherit;
+}
+
+.perfpdf-popup .perfpdf {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	max-inline-size: none;
+	margin: 0;
+}
+
+.perfpdf-popup .perfpdf__stage {
+	flex: 1;
+	height: auto;
+	min-block-size: 0;
+}

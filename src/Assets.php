@@ -195,6 +195,7 @@ final class Assets {
 			'passwordEmpty'  => __( 'Enter the password.', 'performant-pdf-viewer' ),
 			'errorLibrary'   => __( 'The PDF viewer could not start in this browser. Open the PDF with the link below.', 'performant-pdf-viewer' ),
 			'errorLoad'      => __( 'This PDF could not be shown here. Open it with the link below.', 'performant-pdf-viewer' ),
+			'close'          => __( 'Close', 'performant-pdf-viewer' ),
 			/* translators: %s: the PDF's title. */
 			'openPopup'      => __( 'Open the PDF: %s', 'performant-pdf-viewer' ),
 			/* translators: %s: the PDF's title. */

@@ -101,6 +101,13 @@ export async function pdfViewerEnabled( page: Page, enabled: boolean ): Promise<
 	await page.addInitScript( ( value ) => Object.defineProperty( navigator, 'pdfViewerEnabled', { configurable: true, get: () => value } ), enabled );
 }
 
+/** A browser without the dialog's showModal (SPEC F10). */
+export async function noShowModal( page: Page ): Promise< void > {
+	await page.addInitScript( () => {
+		delete ( HTMLDialogElement.prototype as any ).showModal;
+	} );
+}
+
 /** document.fullscreenEnabled false, as on an iPhone. */
 export async function noFullscreen( page: Page ): Promise< void > {
 	await page.addInitScript( () => Object.defineProperty( document, 'fullscreenEnabled', { configurable: true, get: () => false } ) );
