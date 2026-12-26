@@ -160,6 +160,45 @@ export function renderOutline( nodes, document, { goTo, labels, linkTarget } ) {
 	return ul;
 }
 
+// Asked once, now, only to decide whether Contents is shown; the list is built on the first press.
+export function wireContents( {
+	pdf,
+	tab,
+	outline,
+	showTab,
+	document,
+	render,
+} ) {
+	const asked = Promise.resolve().then( () => pdf.getOutline() );
+	asked
+		.then( ( items ) => {
+			tab.hidden = ! items?.length;
+		} )
+		.catch( () => {} );
+	let built = false;
+	tab.addEventListener( 'click', async () => {
+		if ( ! built ) {
+			built = true;
+			try {
+				outline.appendChild(
+					renderOutline(
+						await resolveOutline( pdf, ( await asked ) || [] ),
+						document,
+						render
+					)
+				);
+			} catch {
+				// An outline that can't be read is no outline: the Pages list stays.
+				built = false;
+				tab.hidden = true;
+				showTab( false );
+				return;
+			}
+		}
+		showTab( true );
+	} );
+}
+
 // panel: the element toolbar.js made; goTo( n ) goes to a page and announces it.
 export function createSidebar( {
 	panel,
@@ -212,34 +251,13 @@ export function createSidebar( {
 		contentsTab.setAttribute( 'aria-pressed', String( contents ) );
 	};
 	pagesTab.addEventListener( 'click', () => showTab( false ) );
-	// Asked once, now, only to decide whether Contents is shown; the list is built on the first press.
-	const asked = Promise.resolve().then( () => pdf.getOutline() );
-	asked
-		.then( ( items ) => {
-			contentsTab.hidden = ! items?.length;
-		} )
-		.catch( () => {} );
-	let built = false;
-	contentsTab.addEventListener( 'click', async () => {
-		if ( ! built ) {
-			built = true;
-			try {
-				outline.appendChild(
-					renderOutline(
-						await resolveOutline( pdf, ( await asked ) || [] ),
-						document,
-						{ goTo, labels, linkTarget }
-					)
-				);
-			} catch {
-				// An outline that can't be read is no outline: the Pages list stays.
-				built = false;
-				contentsTab.hidden = true;
-				showTab( false );
-				return;
-			}
-		}
-		showTab( true );
+	wireContents( {
+		pdf,
+		tab: contentsTab,
+		outline,
+		showTab,
+		document,
+		render: { goTo, labels, linkTarget },
 	} );
 
 	const free = ( n ) => {

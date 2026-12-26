@@ -36,8 +36,3 @@ test( 'sidebar.js is 4 KB or less gzipped', () => {
 	const size = gzipped( '../../assets/sidebar.js' );
 	assert.ok( size <= 4096, `sidebar.js is ${ size } bytes gzipped` );
 } );
-
-test( 'sidebar.js is 4 KB or less gzipped', () => {
-	const size = gzipped( '../../assets/sidebar.js' );
-	assert.ok( size <= 4096, `sidebar.js is ${ size } bytes gzipped` );
-} );
