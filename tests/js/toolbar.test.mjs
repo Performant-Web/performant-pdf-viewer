@@ -1,7 +1,7 @@
 // toolbar.js's pure helpers (SPEC F5 Zoom and Pages).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zoomStep, pageRequest, fill, matchText } from '../../assets/toolbar.js';
+import { zoomStep, pageRequest, fill, matchText, barsFor } from '../../assets/toolbar.js';
 
 test( 'zoom steps from 100% go to 125% and 75%', () => {
 	assert.equal( zoomStep( 1, 1 ), 125 );
@@ -36,4 +36,26 @@ test( 'matchText gives "{i} of {n}", "No matches", or nothing before a search', 
 	assert.equal( matchText( { current: 2, total: 3 }, labels ), '2 of 3' );
 	assert.equal( matchText( { current: 0, total: 0 }, labels ), 'No matches' );
 	assert.equal( matchText( null, labels ), '' );
+} );
+
+const F5_CONTROLS = [ 'previous', 'page', 'next', 'zoomOut', 'zoomIn', 'zoom', 'search', 'download', 'print', 'fullscreen' ];
+
+test( 'barsFor puts every control in one bar for top and bottom', () => {
+	assert.deepEqual( barsFor( 'top' ).bottom, [] );
+	assert.deepEqual( barsFor( 'bottom' ).top, [] );
+	assert.deepEqual( [ ...barsFor( 'top' ).top ].sort(), [ ...F5_CONTROLS ].sort() );
+	assert.deepEqual( [ ...barsFor( 'bottom' ).bottom ].sort(), [ ...F5_CONTROLS ].sort() );
+} );
+
+test( 'barsFor splits both: search, download, print and full screen above, navigation and zoom below', () => {
+	const { top, bottom } = barsFor( 'both' );
+	assert.deepEqual( top, [ 'search', 'download', 'print', 'fullscreen' ] );
+	assert.deepEqual( bottom, [ 'previous', 'page', 'next', 'zoomOut', 'zoomIn', 'zoom' ] );
+	assert.deepEqual( [ ...top, ...bottom ].sort(), [ ...F5_CONTROLS ].sort() );
+	assert.equal( top.filter( ( key ) => bottom.includes( key ) ).length, 0 );
+} );
+
+test( 'barsFor none gives two empty lists, and an unknown position is top', () => {
+	assert.deepEqual( barsFor( 'none' ), { top: [], bottom: [] } );
+	assert.deepEqual( barsFor( 'top-left' ), barsFor( 'top' ) );
 } );

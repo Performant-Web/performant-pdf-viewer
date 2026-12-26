@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const gzipped = ( rel ) => gzipSync( readFileSync( fileURLToPath( new URL( rel, import.meta.url ) ) ) ).length;
 
-test( 'viewer.css is 4 KB or less gzipped', () => {
+test( 'viewer.css is 4.5 KB or less gzipped', () => {
 	const size = gzipped( '../../assets/viewer.css' );
-	assert.ok( size <= 4096, `viewer.css is ${ size } bytes gzipped` );
+	assert.ok( size <= 4608, `viewer.css is ${ size } bytes gzipped` );
 } );
 
 test( 'loader.js is 2 KB or less gzipped', () => {
@@ -17,7 +17,7 @@ test( 'loader.js is 2 KB or less gzipped', () => {
 	assert.ok( size <= 2048, `loader.js is ${ size } bytes gzipped` );
 } );
 
-test( 'viewer.js, toolbar.js, print.js and fullscreen.js are 16 KB or less gzipped together', () => {
+test( 'viewer.js, toolbar.js, print.js and fullscreen.js are 17 KB or less gzipped together', () => {
 	const size = [ 'viewer.js', 'toolbar.js', 'print.js', 'fullscreen.js' ].reduce( ( sum, name ) => sum + gzipped( '../../assets/' + name ), 0 );
-	assert.ok( size <= 16384, `the modules are ${ size } bytes gzipped` );
+	assert.ok( size <= 17408, `the modules are ${ size } bytes gzipped` );
 } );

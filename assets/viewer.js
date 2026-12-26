@@ -401,7 +401,8 @@ async function show( figure, data, parts ) {
 			zoom.set( choice );
 		}
 	} );
-	observer.observe( stage );
+	// The pages area, not the stage: the bars take part of the stage, and Fit page needs what is left.
+	observer.observe( pages );
 	opened.set( figure, () => {
 		observer.disconnect();
 		viewer.cleanup();
@@ -425,6 +426,8 @@ async function show( figure, data, parts ) {
 			printModule: data.base + ( data.modules.print || 'print.js' ),
 			download: settings.download !== false,
 			print: settings.print !== false,
+			toolbar: settings.toolbar,
+			toolbarShow: settings.toolbar_show,
 			fullscreenModule:
 				data.base + ( data.modules.fullscreen || 'fullscreen.js' ),
 		}
