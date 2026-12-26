@@ -114,10 +114,15 @@ class AssetsTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( 'print.js?ver=' . PERFPDF_VERSION, $data['modules']['print'] );
 		$this->assertSame( 'fullscreen.js?ver=' . PERFPDF_VERSION, $data['modules']['fullscreen'] );
+		$this->assertSame( 'password.js?ver=' . PERFPDF_VERSION, $data['modules']['password'] );
+		foreach ( array( 'passwordNeeded', 'passwordField', 'passwordOpen', 'passwordWrong', 'passwordEmpty' ) as $key ) {
+			$this->assertNotEmpty( $data['labels'][ $key ], $key );
+		}
+		$this->assertArrayNotHasKey( 'errorPassword', $data['labels'] );
 		foreach ( array( 'download', 'print', 'printBlocked', 'fullScreen', 'exitFullScreen' ) as $key ) {
 			$this->assertNotEmpty( $data['labels'][ $key ], $key );
 		}
-		$this->assertLessThan( 2048, strlen( wp_json_encode( $data ) ) );
+		$this->assertLessThan( 3072, strlen( wp_json_encode( $data ) ) );
 	}
 
 	public function test_link_target_is_new_unless_the_filter_says_same() {

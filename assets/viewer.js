@@ -286,12 +286,6 @@ function fail( figure, state, text ) {
 	say( stage, text );
 }
 
-function passwordError() {
-	const error = new Error( 'password' );
-	error.name = 'PasswordException';
-	return error;
-}
-
 async function show( figure, data, parts ) {
 	const { lib, viewer: components } = parts;
 	const document = figure.ownerDocument;
@@ -313,8 +307,15 @@ async function show( figure, data, parts ) {
 		} )
 	);
 	task.promise.catch( () => {} );
-	const needsPassword = new Promise( ( resolve, reject ) => {
-		task.onPassword = () => reject( passwordError() );
+	// PDF.js calls this for a first request and again after each wrong password (SPEC §15.6).
+	const noForm = new Promise( ( resolve, reject ) => {
+		task.onPassword = ( update, code ) => {
+			import( data.base + ( data.modules.password || 'password.js' ) )
+				.then( ( form ) =>
+					form.askPassword( figure, labels, code === 2, update )
+				)
+				.catch( reject );
+		};
 	} );
 	task.onProgress = ( { loaded, total } ) => {
 		if ( total > 0 && labels.loadingPercent ) {
@@ -327,7 +328,7 @@ async function show( figure, data, parts ) {
 			);
 		}
 	};
-	const pdf = await Promise.race( [ task.promise, failed, needsPassword ] );
+	const pdf = await Promise.race( [ task.promise, failed, noForm ] );
 
 	const l10n = makeL10n( labels, document );
 	const eventBus = new components.EventBus();
@@ -458,14 +459,8 @@ export async function open( figure, data ) {
 	}
 	try {
 		await show( figure, data, parts );
-	} catch ( error ) {
-		const password = error && error.name === 'PasswordException';
-		fail(
-			figure,
-			password ? 'error-password' : 'error-load',
-			data.labels &&
-				( password ? data.labels.errorPassword : data.labels.errorLoad )
-		);
+	} catch {
+		fail( figure, 'error-load', data.labels && data.labels.errorLoad );
 	}
 }
 

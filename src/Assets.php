@@ -98,6 +98,7 @@ final class Assets {
 				'toolbar'    => 'toolbar.js?ver=' . PERFPDF_VERSION,
 				'print'      => 'print.js?ver=' . PERFPDF_VERSION,
 				'fullscreen' => 'fullscreen.js?ver=' . PERFPDF_VERSION,
+				'password'   => 'password.js?ver=' . PERFPDF_VERSION,
 			),
 			'pdfjs'      => (object) $pdfjs,
 			'folders'    => (object) $folders,
@@ -186,7 +187,11 @@ final class Assets {
 			'loading'        => __( 'Loading the PDF…', 'performant-pdf-viewer' ),
 			/* translators: %d: percent loaded. */
 			'loadingPercent' => __( 'Loading the PDF… %d%%', 'performant-pdf-viewer' ),
-			'errorPassword'  => __( "This PDF needs a password, so it can't be shown here. Open it with the link below.", 'performant-pdf-viewer' ),
+			'passwordNeeded' => __( 'This PDF needs a password.', 'performant-pdf-viewer' ),
+			'passwordField'  => __( 'Password', 'performant-pdf-viewer' ),
+			'passwordOpen'   => __( 'Open the PDF', 'performant-pdf-viewer' ),
+			'passwordWrong'  => __( "That password didn't work. Try again.", 'performant-pdf-viewer' ),
+			'passwordEmpty'  => __( 'Enter the password.', 'performant-pdf-viewer' ),
 			'errorLibrary'   => __( 'The PDF viewer could not start in this browser. Open the PDF with the link below.', 'performant-pdf-viewer' ),
 			'errorLoad'      => __( 'This PDF could not be shown here. Open it with the link below.', 'performant-pdf-viewer' ),
 			/* translators: %s: the PDF's title. */
