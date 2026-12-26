@@ -413,6 +413,7 @@
 	flex: 1;
 	height: auto;
 	min-block-size: 0;
+}
 
 /* The sidebar (SPEC F8): beside the pages on the reading start side; over them in a viewer under 600 px wide. */
 .perfpdf__sidebar {
