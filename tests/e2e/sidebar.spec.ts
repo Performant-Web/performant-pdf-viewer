@@ -97,4 +97,34 @@ test.describe( 'F8 sidebar: pages', () => {
 		await open( page, requestUtils, 'sidebar="open"', 1000, 'one-page.pdf' );
 		await expect( thumbs( page ) ).toHaveCount( 1 );
 	} );
+
+	test( 'contents-12: Contents is present; Chapter 2 shows page 9', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"', 1000, 'contents-12.pdf' );
+		await expect( page.locator( '.perfpdf__outline' ) ).toHaveCount( 1 );
+		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 0 );
+		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
+		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 4 );
+		await page.getByRole( 'button', { name: 'Chapter 2', exact: true } ).click();
+		await expect
+			.poll( async () => {
+				const top = ( await page.locator( '.page[data-page-number="9"]' ).boundingBox() )!.y;
+				return Math.abs( top - ( await page.locator( '.perfpdf__pages' ).boundingBox() )!.y );
+			} )
+			.toBeLessThan( 10 );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+	} );
+
+	test( 'report: no Contents button, the Pages list works', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"', 1000, 'report.pdf' );
+		await expect( thumbs( page ) ).toHaveCount( 3 );
+		await expect( page.getByRole( 'button', { name: 'Contents', exact: true } ) ).toBeHidden();
+	} );
+
+	test( 'outline-2000: the list is not in the DOM until Contents is pressed', async ( { page, requestUtils } ) => {
+		await open( page, requestUtils, 'sidebar="open"', 1000, 'outline-2000.pdf' );
+		await expect( page.locator( '.perfpdf__outline-entry' ) ).toHaveCount( 0 );
+		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
+		await expect( page.locator( '.perfpdf__outline-entry' ) ).toHaveCount( 2000 );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+	} );
 } );
