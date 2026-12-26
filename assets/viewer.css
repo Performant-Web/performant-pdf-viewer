@@ -56,8 +56,7 @@
 	display: none;
 }
 
-/* States 7 to 9: the stage gives up its height and shrinks to the message. */
-.perfpdf[data-perfpdf-state="error-password"] .perfpdf__stage,
+/* States 8 and 9: the stage gives up its height and shrinks to the message. */
 .perfpdf[data-perfpdf-state="error-library"] .perfpdf__stage,
 .perfpdf[data-perfpdf-state="error-load"] .perfpdf__stage {
 	height: auto;
@@ -82,8 +81,42 @@
 	overflow: auto;
 }
 
-.perfpdf[data-perfpdf-state="loading"] .perfpdf__pages {
+.perfpdf[data-perfpdf-state="loading"] .perfpdf__pages,
+.perfpdf[data-perfpdf-state="password"] .perfpdf__pages {
 	visibility: hidden;
+}
+
+/* State 10, the password form (SPEC F9). */
+.perfpdf__password {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+	margin: 0;
+	padding-inline: 1em;
+	text-align: center;
+}
+
+.perfpdf__password p {
+	margin: 0;
+}
+
+.perfpdf__password-field,
+.perfpdf__password-button {
+	min-inline-size: 24px;
+	min-block-size: 24px;
+	font: inherit;
+}
+
+@media (pointer: coarse) {
+	.perfpdf__password-field,
+	.perfpdf__password-button {
+		min-inline-size: 44px;
+		min-block-size: 44px;
+	}
 }
 
 /* The toolbar (SPEC F5): a wrapping row, logical properties only so it mirrors in right-to-left. */

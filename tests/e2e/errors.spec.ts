@@ -1,7 +1,7 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { answer, block, labPdf } from './utils/pdf-lab';
 
-// F4 states 7 to 9: each failure shows its text, keeps the plain link, and raises no uncaught error.
+// F4 states 8 and 9: each failure shows its text, keeps the plain link, and raises no uncaught error.
 async function open( page: any, requestUtils: any, file: string ) {
 	const pdf = await labPdf( requestUtils, file );
 	const post = await requestUtils.rest( {
@@ -28,13 +28,6 @@ test.describe( 'Error states', () => {
 		await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'error-load' );
 		await expect( figure.locator( '[role="status"]' ) ).toContainText( /could not be shown/i );
 		await expect( figure.locator( '.perfpdf__link a' ) ).toBeVisible();
-	} );
-
-	test( 'a password PDF gives error-password and no field', async ( { page, requestUtils } ) => {
-		const figure = await open( page, requestUtils, 'password.pdf' );
-		await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'error-password' );
-		await expect( figure.locator( '[role="status"]' ) ).toContainText( /needs a password/i );
-		await expect( page.locator( 'input[type="password"]' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a broken PDF gives error-load', async ( { page, requestUtils } ) => {
