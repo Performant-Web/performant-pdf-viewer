@@ -39,10 +39,10 @@ test.describe( 'Lazy loading', () => {
 		await page.goto( link, { waitUntil: 'load' } );
 		const button = page.locator( 'figure.perfpdf[data-perfpdf-state="popup"] button' );
 		await button.scrollIntoViewIfNeeded();
+		// The loader unhides the button only after it has run, so visibility is the signal to wait for.
 		await expect( button ).toBeVisible();
-		await page.waitForTimeout( 500 );
-		expect( seen.requests.some( ( r ) => r.url.includes( 'loader.js' ) ) ).toBe( true );
-		expect( seen.requests.some( ( r ) => r.url.includes( 'viewer.css' ) ) ).toBe( true );
+		await expect.poll( () => seen.requests.some( ( r ) => r.url.includes( 'loader.js' ) ) ).toBe( true );
+		await expect.poll( () => seen.requests.some( ( r ) => r.url.includes( 'viewer.css' ) ) ).toBe( true );
 		expect( seen.requests.filter( heavy ) ).toHaveLength( 0 );
 	} );
 
