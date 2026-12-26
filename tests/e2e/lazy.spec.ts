@@ -33,6 +33,19 @@ test.describe( 'Lazy loading', () => {
 		expect( errors ).toEqual( [] );
 	} );
 
+	test( 'chrome: a pop-up viewer near view requests only loader.js and viewer.css', async ( { page, requestUtils } ) => {
+		const link = await pageWith( requestUtils, `${ spacer }\n\n`, '', 'report.pdf', ' display="popup"' );
+		const seen = logs( page );
+		await page.goto( link, { waitUntil: 'load' } );
+		const button = page.locator( 'figure.perfpdf[data-perfpdf-state="popup"] button' );
+		await button.scrollIntoViewIfNeeded();
+		await expect( button ).toBeVisible();
+		await page.waitForTimeout( 500 );
+		expect( seen.requests.some( ( r ) => r.url.includes( 'loader.js' ) ) ).toBe( true );
+		expect( seen.requests.some( ( r ) => r.url.includes( 'viewer.css' ) ) ).toBe( true );
+		expect( seen.requests.filter( heavy ) ).toHaveLength( 0 );
+	} );
+
 	test( 'a blocked viewer.js gives error-library and keeps the link', async ( { page, requestUtils } ) => {
 		const errors: Error[] = [];
 		page.on( 'pageerror', ( e ) => errors.push( e ) );

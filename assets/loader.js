@@ -55,12 +55,46 @@ function say( document, figure, text ) {
 	status.textContent = text || '';
 }
 
+// State 11: unhide each pop-up button when the browser can show a dialog; a click loads popup.js once.
+// If that file can't load, the button hides again and the plain link stays the way to the file.
+function startPopups( document, win, importer ) {
+	const buttons = Array.from(
+		document.querySelectorAll(
+			'figure.perfpdf[data-perfpdf-state="popup"]'
+		)
+	)
+		.map( ( figure ) => [ figure, figure.querySelector( 'button' ) ] )
+		.filter( ( pair ) => pair[ 1 ] );
+	const data = buttons.length && readData( document );
+	if (
+		! data ||
+		! data.modules.popup ||
+		typeof win.HTMLDialogElement?.prototype?.showModal !== 'function' ||
+		! FEATURE_CHECKS.every( ( check ) => check.test( win ) )
+	) {
+		return;
+	}
+	let popup;
+	buttons.forEach( ( [ figure, button ] ) => {
+		button.hidden = false;
+		button.addEventListener( 'click', () => {
+			popup = popup || importer( data.base + data.modules.popup );
+			popup
+				.then( ( mod ) => mod.open( button, figure, data ) )
+				.catch( () => {
+					button.hidden = true;
+				} );
+		} );
+	} );
+}
+
 export function start( {
 	document = globalThis.document,
 	IntersectionObserver = globalThis.IntersectionObserver,
 	importer = ( url ) => import( url ),
 	win = globalThis,
 } = {} ) {
+	startPopups( document, win, importer );
 	const figures = Array.from(
 		document.querySelectorAll(
 			'figure.perfpdf[data-perfpdf-state="waiting"]'

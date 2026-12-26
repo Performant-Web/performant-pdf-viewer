@@ -99,6 +99,7 @@ final class Assets {
 				'print'      => 'print.js?ver=' . PERFPDF_VERSION,
 				'fullscreen' => 'fullscreen.js?ver=' . PERFPDF_VERSION,
 				'password'   => 'password.js?ver=' . PERFPDF_VERSION,
+				'popup'      => 'popup.js?ver=' . PERFPDF_VERSION,
 			),
 			'pdfjs'      => (object) $pdfjs,
 			'folders'    => (object) $folders,
@@ -194,6 +195,8 @@ final class Assets {
 			'passwordEmpty'  => __( 'Enter the password.', 'performant-pdf-viewer' ),
 			'errorLibrary'   => __( 'The PDF viewer could not start in this browser. Open the PDF with the link below.', 'performant-pdf-viewer' ),
 			'errorLoad'      => __( 'This PDF could not be shown here. Open it with the link below.', 'performant-pdf-viewer' ),
+			/* translators: %s: the PDF's title. */
+			'openPopup'      => __( 'Open the PDF: %s', 'performant-pdf-viewer' ),
 			/* translators: %s: the PDF's title. */
 			'region'         => __( 'PDF: %s', 'performant-pdf-viewer' ),
 			/* translators: %d: the page number (PDF.js's page landmark). */
