@@ -14,6 +14,7 @@ async function open( page: Page, requestUtils: any, attributes: string, width = 
 	await page.goto( post.link, { waitUntil: 'domcontentloaded' } );
 	await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
 	await expect( page.locator( 'figure.perfpdf[data-perfpdf-state="ready"]' ) ).toBeVisible( { timeout: 30_000 } );
+	return pdf;
 }
 
 const sidebarButton = ( page: Page ) => page.getByRole( 'button', { name: 'Sidebar', exact: true } );
@@ -48,7 +49,16 @@ test.describe( 'F8 sidebar: pages', () => {
 		let widest = 0;
 		for ( let i = 0; i < 40; i++ ) {
 			await page.locator( '.perfpdf__thumbs' ).evaluate( ( el, n ) => ( el.scrollTop = ( el.scrollHeight / 40 ) * n ), i + 1 );
-			await page.waitForTimeout( 100 );
+			// Sample once every thumbnail in view has its picture, so the count is the settled one.
+			await expect.poll( () => page.locator( '.perfpdf__thumbs' ).evaluate( ( list ) => {
+				const box = list.getBoundingClientRect();
+				return [ ...list.querySelectorAll( '.perfpdf__thumb' ) ]
+					.filter( ( b ) => {
+						const r = b.getBoundingClientRect();
+						return r.bottom > box.top && r.top < box.bottom;
+					} )
+					.every( ( b ) => b.querySelector( 'canvas' ) !== null );
+			} ) ).toBe( true );
 			const seen = await page.locator( '.perfpdf__thumb canvas' ).evaluateAll( ( list ) => list.map( ( c ) => c.getBoundingClientRect().width ) );
 			most = Math.max( most, seen.length );
 			widest = Math.max( widest, ...seen );
@@ -60,9 +70,18 @@ test.describe( 'F8 sidebar: pages', () => {
 	test( 'open: open at 1,000 px, closed at 412 px; Escape closes the covering panel', async ( { page, requestUtils } ) => {
 		await open( page, requestUtils, 'sidebar="open"' );
 		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeVisible();
+		// Fit is worked out from the pages area beside the open panel (SPEC F8): the page fits it, and grows when the panel closes.
+		const pageWidth = () => page.locator( '.page[data-page-number="1"]' ).evaluate( ( el ) => el.getBoundingClientRect().width );
+		const paneWidth = () => page.locator( '.perfpdf__pages' ).evaluate( ( el ) => el.clientWidth );
+		await expect.poll( async () => ( await pageWidth() ) <= ( await paneWidth() ) ).toBe( true );
+		const beside = await pageWidth();
+		await sidebarButton( page ).click();
+		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeHidden();
+		await expect.poll( pageWidth ).toBeGreaterThan( beside );
 		await open( page, requestUtils, 'sidebar="open"', 412 );
 		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeHidden();
 		await sidebarButton( page ).click();
+		await expect( page.locator( '.perfpdf__sidebar' ) ).toBeVisible();
 		const panel = ( await page.locator( '.perfpdf__sidebar' ).boundingBox() )!;
 		const pages = ( await page.locator( '.perfpdf__pages' ).boundingBox() )!;
 		expect( panel.width ).toBeGreaterThanOrEqual( pages.width - 2 );
@@ -85,11 +104,15 @@ test.describe( 'F8 sidebar: pages', () => {
 		const errors: string[] = [];
 		page.on( 'pageerror', ( e ) => errors.push( e.message ) );
 		await block( page, 'sidebar.js' );
-		await open( page, requestUtils, 'sidebar="closed"' );
+		const pdf = await open( page, requestUtils, 'sidebar="closed"' );
 		await sidebarButton( page ).click();
 		await expect( page.locator( '.perfpdf__live' ) ).toHaveText( 'The sidebar could not be opened.' );
 		await expect( sidebarButton( page ) ).toBeDisabled();
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		// SPEC F4: the plain link always works, so the file stays one click away.
+		const link = page.locator( 'figure.perfpdf' ).locator( '.perfpdf__link a' );
+		await expect( link ).toBeVisible();
+		await expect( link ).toHaveAttribute( 'href', pdf.url );
 		expect( errors ).toHaveLength( 0 );
 	} );
 
