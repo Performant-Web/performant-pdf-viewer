@@ -69,6 +69,7 @@ No. To show a PDF, a visitor's browser receives the whole file, so a viewer can'
 
 = 0.1.0 =
 * In development.
+* A PDF Viewer widget for Elementor (3.5.0 or later), with the block's settings; it prints the same viewer as the shortcode. Nothing of it loads on a site without Elementor.
 * A Sidebar button opens a panel of page thumbnails (loaded only when first opened); a thumbnail is drawn only near view.
 * The sidebar's Contents button shows the PDF's own outline as a list (built when first pressed); it is absent when the PDF has none.
 * Bundles PDF.js 6.5.438 (Apache License 2.0), self-hosted, with a manifest of every file's size and SHA-256.

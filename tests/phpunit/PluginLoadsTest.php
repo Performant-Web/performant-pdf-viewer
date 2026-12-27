@@ -36,4 +36,42 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfpdf_loaded' ) );
 	}
+
+	/**
+	 * The Integrations classes loaded so far.
+	 *
+	 * @return string[]
+	 */
+	private function integrations_loaded(): array {
+		return array_values(
+			array_filter(
+				get_declared_classes(),
+				static fn( string $name ): bool => str_starts_with( $name, 'Performant\\PdfViewer\\Integrations\\' )
+			)
+		);
+	}
+
+	public function test_without_elementor_no_integrations_class_loads() {
+		$this->assertFalse( did_action( 'elementor/loaded' ) > 0, 'Elementor is not loaded in the PHPUnit run.' );
+		$this->assertGreaterThan( 0, did_action( 'plugins_loaded' ) );
+		$this->assertSame( array(), $GLOBALS['perfpdf_integrations_at_boot'], 'Loaded during plugins_loaded and init.' );
+
+		// A front-end render with a viewer loads none either (ElementorWidgetTest may have loaded the widget already; count only new ones).
+		$before = $this->integrations_loaded();
+		$pdf    = self::factory()->attachment->create_object(
+			'report.pdf',
+			0,
+			array(
+				'post_mime_type' => 'application/pdf',
+				'post_status'    => 'inherit',
+			)
+		);
+		$post   = self::factory()->post->create( array( 'post_content' => '[performant_pdf_viewer id="' . $pdf . '"]' ) );
+		$this->go_to( get_permalink( $post ) );
+		ob_start();
+		the_post();
+		the_content();
+		ob_end_clean();
+		$this->assertSame( $before, $this->integrations_loaded() );
+	}
 }
