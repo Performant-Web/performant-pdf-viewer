@@ -1,9 +1,9 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect, isPhone } from './utils/test';
 import { labPdf } from './utils/pdf-lab';
 
 // F5 Keyboard: Tab order, accessible names and the focus outline.
 test( 'Tab reaches the controls in order, then the pages, then the plain link', async ( { page, requestUtils }, info ) => {
-	test.skip( info.project.name !== 'chrome' );
+	test.skip( isPhone( info.project.name ), 'Tab order runs on the three desktop projects (SPEC §11)' );
 	const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 	const post = await requestUtils.rest( {
 		method: 'POST',

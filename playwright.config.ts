@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, firefox, webkit } from '@playwright/test';
 
 // The e2e tests run against wp-env's tests site (port 8889), so the dev site (8888) keeps its data.
 process.env.WP_ARTIFACTS_PATH ??= path.join( process.cwd(), 'artifacts' );
@@ -26,6 +26,21 @@ const screenshots = process.argv.some( ( arg ) => arg.includes( '@screenshots' )
 // Playwright's own Chromium instead: it sets PERFCRON_BROWSER_CHANNEL=chromium.
 // The sandbox stays on either way.
 const channel = process.env.PERFCRON_BROWSER_CHANNEL ?? 'chrome';
+
+// Firefox and WebKit run when the image has them. The dev image doesn't yet, and nothing is
+// downloaded during a run, so without them those projects (and the iPhone, which is WebKit) are left out.
+const has = ( type: { executablePath: () => string } ): boolean => {
+	try {
+		return fs.existsSync( type.executablePath() );
+	} catch {
+		return false;
+	}
+};
+const hasFirefox = has( firefox );
+const hasWebkit = has( webkit );
+
+// The F4 and F5 specs: the phone profiles run every test in them (SPEC §11).
+const f4f5 = /(reading|keyboard|phones|lazy|errors)\.spec\.ts$/;
 
 export default defineConfig( {
 	testDir: './tests/e2e',
@@ -60,10 +75,16 @@ export default defineConfig( {
 			grepInvert: /@android/,
 			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
 		},
-		// The phone profile, on the Chromium the dev image has (SPEC §11); the specs that name it use it.
+		// Firefox and WebKit need to be in the dev image (SPEC §11); nothing is downloaded during a run.
+		...( hasFirefox ? [ { name: 'firefox', grepInvert: /@android/, use: { ...devices[ 'Desktop Firefox' ] } } ] : [] ),
+		...( hasWebkit ? [ { name: 'webkit', grepInvert: /@android/, use: { ...devices[ 'Desktop Safari' ] } } ] : [] ),
+		// The phone profiles run every F4 and F5 test, and the ones tagged @phone only here (SPEC §11).
+		// The iPhone profile gets document.fullscreenEnabled = false from tests/e2e/utils/test.ts (SPEC §12).
+		...( hasWebkit ? [ { name: 'iphone', testMatch: f4f5, use: { ...devices[ 'iPhone 15' ] } } ] : [] ),
 		{
 			name: 'android',
-			grep: /@android/,
+			// Also the older specs' tests that name this profile.
+			grep: /@android|(reading|keyboard|phones|lazy|errors)\.spec/,
 			use: { ...devices[ 'Pixel 7' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
 		},
 	],

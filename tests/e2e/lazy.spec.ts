@@ -1,4 +1,4 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from './utils/test';
 import { block, labPdf, logs } from './utils/pdf-lab';
 
 // F4 steps 1 and 2: nothing of PDF.js or the PDF loads until a viewer is near view.
@@ -33,7 +33,7 @@ test.describe( 'Lazy loading', () => {
 		expect( errors ).toEqual( [] );
 	} );
 
-	test( 'chrome: a pop-up viewer near view requests only loader.js and viewer.css', async ( { page, requestUtils } ) => {
+	test( 'a pop-up viewer near view requests only loader.js and viewer.css', async ( { page, requestUtils } ) => {
 		const link = await pageWith( requestUtils, `${ spacer }\n\n`, '', 'report.pdf', ' display="popup"' );
 		const seen = logs( page );
 		await page.goto( link, { waitUntil: 'load' } );
