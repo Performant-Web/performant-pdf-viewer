@@ -251,7 +251,8 @@ test.describe( 'Links, Download and Print', () => {
 		await expect( page.locator( 'iframe[aria-hidden="true"]' ) ).toHaveAttribute( 'src', pdf.url );
 	} );
 
-	test( 'Print without a built-in viewer opens a new page', async ( { page, requestUtils } ) => {
+	test( 'Print without a built-in viewer opens a new page', async ( { page, requestUtils, browserName } ) => {
+		test.skip( browserName === 'webkit', 'headless WebKit never reports a URL for a popup that opens a PDF' );
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await pdfViewerEnabled( page, false );
 		await ready( page, await link( requestUtils ) );
