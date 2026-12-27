@@ -35,6 +35,12 @@ final class Plugin {
 		add_action( 'init', array( Block::class, 'register' ) );
 		add_filter( 'attachment_fields_to_edit', array( Admin\MediaField::class, 'add' ), 10, 2 );
 		add_filter( 'debug_information', array( Status::class, 'site_health' ) );
+		// Elementor fires `elementor/loaded` as its file loads, usually before us (SPEC §15.8). Without Elementor, Integrations\ never loads.
+		if ( did_action( 'elementor/loaded' ) ) {
+			Integrations\Elementor::register();
+		} else {
+			add_action( 'elementor/loaded', array( Integrations\Elementor::class, 'register' ) );
+		}
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			// Only under WP-CLI: the status line for the shell owner (SPEC F6).
 			\WP_CLI::add_command( 'performant-pdf status', array( Cli::class, 'status' ) );

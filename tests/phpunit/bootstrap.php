@@ -49,3 +49,11 @@ require $perfpdf_tests_dir . '/includes/bootstrap.php';
 
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+// Which Integrations classes WordPress's own load (plugins_loaded, init) left loaded, before any test loads one (PluginLoadsTest).
+$GLOBALS['perfpdf_integrations_at_boot'] = array_values(
+	array_filter(
+		get_declared_classes(),
+		static fn( string $name ): bool => str_starts_with( $name, 'Performant\\PdfViewer\\Integrations\\' )
+	)
+);
