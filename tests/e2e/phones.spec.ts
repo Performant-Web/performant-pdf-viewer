@@ -30,7 +30,8 @@ test.describe( 'Full screen and phones', () => {
 		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toBeFocused();
 	} );
 
-	test( '@android fill the window', async ( { page, requestUtils } ) => {
+	test( '@android fill the window', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name === 'iphone', 'mobile WebKit has no mouse.wheel; the iPhone fill is not yet covered' );
 		const figure = await open( page, requestUtils, 'text-12.pdf' );
 		await page.getByRole( 'button', { name: 'Full screen' } ).click();
 		await expect( figure ).toHaveClass( /perfpdf--fill/ );

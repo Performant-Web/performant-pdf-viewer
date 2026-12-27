@@ -2,13 +2,15 @@ import { test as base, expect } from '@wordpress/e2e-test-utils-playwright';
 import { noFullscreen } from './pdf-lab';
 
 /**
- * The shared test. On the iPhone profile the lab switches Full screen off for every test,
- * as Safari on an iPhone does (SPEC §12).
+ * The shared test. On the phone profiles the lab switches Full screen off for every test,
+ * as Safari on an iPhone does, and the Android profile did before (SPEC §12).
  */
+const isPhone = ( projectName: string ): boolean => projectName === 'iphone' || projectName === 'android';
+
 export const test = base.extend< { iphoneLab: void } >( {
 	iphoneLab: [
 		async ( { page }, use, info ) => {
-			if ( info.project.name === 'iphone' ) {
+			if ( isPhone( info.project.name ) ) {
 				await noFullscreen( page );
 			}
 			await use();
@@ -19,5 +21,6 @@ export const test = base.extend< { iphoneLab: void } >( {
 
 export { expect };
 
+
 /** The phone profiles (SPEC §11): iPhone (WebKit) and Android (Chromium, Pixel). */
-export const isPhone = ( projectName: string ): boolean => projectName === 'iphone' || projectName === 'android';
+export { isPhone };
