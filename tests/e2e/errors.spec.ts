@@ -1,4 +1,4 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from './utils/test';
 import { answer, block, labPdf } from './utils/pdf-lab';
 
 // F4 states 8 and 9: each failure shows its text, keeps the plain link, and raises no uncaught error.

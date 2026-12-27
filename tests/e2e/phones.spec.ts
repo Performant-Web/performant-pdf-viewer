@@ -1,5 +1,5 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { labPdf, noFullscreen } from './utils/pdf-lab';
+import { test, expect, isPhone } from './utils/test';
+import { labPdf } from './utils/pdf-lab';
 
 // F5: Full screen, the fill-the-window fallback and the phone canvas cap.
 async function open( page: any, requestUtils: any, file: string ) {
@@ -16,8 +16,8 @@ async function open( page: any, requestUtils: any, file: string ) {
 }
 
 test.describe( 'Full screen and phones', () => {
-	test( 'chrome: Full screen and Escape', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'Full screen and Escape', async ( { page, requestUtils }, info ) => {
+		test.skip( isPhone( info.project.name ), 'Phones fill the window instead (SPEC §12)' );
 		await open( page, requestUtils, 'report.pdf' );
 		const button = page.getByRole( 'button', { name: 'Full screen' } );
 		await button.click();
@@ -30,8 +30,8 @@ test.describe( 'Full screen and phones', () => {
 		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toBeFocused();
 	} );
 
-	test( '@android fill the window', async ( { page, requestUtils } ) => {
-		await noFullscreen( page );
+	test( '@android fill the window', async ( { page, requestUtils }, info ) => {
+		test.skip( info.project.name === 'iphone', 'mobile WebKit has no mouse.wheel; the iPhone fill is not yet covered' );
 		const figure = await open( page, requestUtils, 'text-12.pdf' );
 		await page.getByRole( 'button', { name: 'Full screen' } ).click();
 		await expect( figure ).toHaveClass( /perfpdf--fill/ );

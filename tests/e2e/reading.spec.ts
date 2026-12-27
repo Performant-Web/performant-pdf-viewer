@@ -1,4 +1,4 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect, isPhone } from './utils/test';
 import { labPdf, logs, interceptExternal, pdfViewerEnabled, stubPrint, recordedPrints } from './utils/pdf-lab';
 import { testsCli } from './utils/debug-log';
 
@@ -20,8 +20,8 @@ async function ready( page: any, url: string ) {
 }
 
 test.describe( 'Reading', () => {
-	test( 'chrome: pages, the page field and zoom', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'pages, the page field and zoom', async ( { page, requestUtils }, info ) => {
+		test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 		await page.setViewportSize( { width: 1200, height: 900 } );
 		await ready( page, await link( requestUtils ) );
 		// A viewer 1,000 pixels wide.
@@ -60,8 +60,8 @@ test.describe( 'Reading', () => {
 		await expect( zoom.locator( 'option:checked' ) ).toHaveText( '125%' );
 	} );
 
-	test( 'chrome: search finds, counts and moves between matches', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'search finds, counts and moves between matches', async ( { page, requestUtils }, info ) => {
+		test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 		await page.setViewportSize( { width: 1200, height: 900 } );
 		await ready( page, await link( requestUtils ) );
 		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
@@ -94,8 +94,8 @@ test.describe( 'Reading', () => {
 		await expect( result ).toHaveText( '' );
 	} );
 
-	test( 'chrome: reading leaves no storage, no write requests and no name of ours', async ( { page, requestUtils, context }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'reading leaves no storage, no write requests and no name of ours', async ( { page, requestUtils, context }, info ) => {
+		test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 		const url = await link( requestUtils );
 		await context.clearCookies();
 		await page.setViewportSize( { width: 1200, height: 900 } );
@@ -133,8 +133,8 @@ test.describe( 'Reading', () => {
 		}
 	} );
 
-	test( 'chrome: search in a scanned PDF gives no matches', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'search in a scanned PDF gives no matches', async ( { page, requestUtils }, info ) => {
+		test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 		const pdf = await labPdf( requestUtils, 'scanned-3.pdf' );
 		const post = await requestUtils.rest( {
 			method: 'POST',
@@ -146,8 +146,8 @@ test.describe( 'Reading', () => {
 		await expect( page.locator( '.perfpdf__search-result' ) ).toHaveText( 'No matches' );
 	} );
 
-	test( 'chrome: layout page shows one page at a time', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'layout page shows one page at a time', async ( { page, requestUtils }, info ) => {
+		test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 		await page.setViewportSize( { width: 1000, height: 900 } );
 		await ready( page, await link( requestUtils, 'layout="page"' ) );
 		await page.getByRole( 'button', { name: 'Next page' } ).click();
@@ -160,8 +160,8 @@ test.describe( 'Reading', () => {
 
 	test.describe( 'right to left', () => {
 		test.afterAll( () => testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' ) );
-		test( 'chrome: the chevron flips and the first control is at the right', async ( { page, requestUtils }, info ) => {
-			test.skip( info.project.name !== 'chrome' );
+		test( 'the chevron flips and the first control is at the right', async ( { page, requestUtils }, info ) => {
+			test.skip( isPhone( info.project.name ), 'The phone layout has its own tests below' );
 			testsCli( 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-pdf-viewer/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfpdf-rtl.php' );
 			await page.setViewportSize( { width: 1000, height: 900 } );
 			await ready( page, await link( requestUtils ) );
@@ -174,7 +174,7 @@ test.describe( 'Reading', () => {
 	} );
 
 	test( '@android search is behind the Search button', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'android' );
+		test.skip( ! isPhone( info.project.name ) );
 		await ready( page, await link( requestUtils ) );
 		const field = page.getByRole( 'textbox', { name: 'Search in this PDF' } );
 		const button = page.getByRole( 'button', { name: 'Search', exact: true } );
@@ -190,7 +190,7 @@ test.describe( 'Reading', () => {
 	} );
 
 	test( '@android the phone layout', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'android' );
+		test.skip( ! isPhone( info.project.name ) );
 		await ready( page, await link( requestUtils ) );
 		await expect( page.getByRole( 'combobox', { name: 'Zoom' } ) ).toBeHidden();
 		const stage = ( await page.locator( '.perfpdf__stage' ).boundingBox() )!;
@@ -206,8 +206,7 @@ test.describe( 'Reading', () => {
 } );
 
 test.describe( 'Links, Download and Print', () => {
-	test( 'chrome: links in the PDF', async ( { page, requestUtils, context }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'links in the PDF', async ( { page, requestUtils, context } ) => {
 		await interceptExternal( context, 'localhost' );
 		await ready( page, await link( requestUtils ) );
 		await page.getByRole( 'textbox', { name: 'Page number' } ).fill( '3' );
@@ -226,8 +225,7 @@ test.describe( 'Links, Download and Print', () => {
 
 	} );
 
-	test( 'chrome: Download and Print controls', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'Download and Print controls', async ( { page, requestUtils } ) => {
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await ready( page, await link( requestUtils ) );
 		const download = page.getByRole( 'link', { name: 'Download the PDF' } );
@@ -241,8 +239,9 @@ test.describe( 'Links, Download and Print', () => {
 		await expect( page.locator( '.perfpdf__link, figure.perfpdf > a' ).first() ).toBeVisible();
 	} );
 
-	test( 'chrome: Print with a built-in viewer uses a hidden frame', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'Print with a built-in viewer uses a hidden frame', async ( { page, requestUtils, browserName } ) => {
+		// WebKit swaps the frame's window when it loads, so the stub on the first window never sees the print.
+		test.skip( browserName === 'webkit', 'the print stub does not reach a WebKit frame' );
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await pdfViewerEnabled( page, true );
 		await stubPrint( page );
@@ -252,13 +251,14 @@ test.describe( 'Links, Download and Print', () => {
 		await expect( page.locator( 'iframe[aria-hidden="true"]' ) ).toHaveAttribute( 'src', pdf.url );
 	} );
 
-	test( 'chrome: Print without a built-in viewer opens a new page', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name !== 'chrome' );
+	test( 'Print without a built-in viewer opens a new page', async ( { page, requestUtils, browserName } ) => {
+		test.skip( browserName === 'webkit', 'headless WebKit never reports a URL for a popup that opens a PDF' );
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await pdfViewerEnabled( page, false );
 		await ready( page, await link( requestUtils ) );
 		const popup = page.waitForEvent( 'popup' );
 		await page.getByRole( 'button', { name: 'Print the PDF' } ).click();
-		expect( ( await popup ).url() ).toContain( new URL( pdf.url ).pathname );
+		// The popup starts blank; WebKit reports its URL only after the first navigation.
+		await ( await popup ).waitForURL( `**${ new URL( pdf.url ).pathname }` );
 	} );
 } );
