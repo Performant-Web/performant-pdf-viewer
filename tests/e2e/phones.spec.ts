@@ -18,16 +18,32 @@ async function open( page: any, requestUtils: any, file: string ) {
 test.describe( 'Full screen and phones', () => {
 	test( 'Full screen and Escape', async ( { page, requestUtils }, info ) => {
 		test.skip( isPhone( info.project.name ), 'Phones fill the window instead (SPEC §12)' );
-		await open( page, requestUtils, 'report.pdf' );
+		const figure = await open( page, requestUtils, 'report.pdf' );
+		// At Fit width the first page follows the pages area's width (the ResizeObserver path in viewer.js).
+		const fit = () =>
+			figure.evaluate( ( el ) => {
+				const area = el.querySelector( '.perfpdf__pages' ) as HTMLElement;
+				const first = el.querySelector( '.page[data-page-number="1"]' ) as HTMLElement;
+				return { area: area.clientWidth, page: first.getBoundingClientRect().width };
+			} );
+		await expect( figure.locator( '.page[data-page-number="1"][data-loaded="true"]' ) ).toBeVisible();
+		const start = await fit();
+		const margin = start.area - start.page;
 		const button = page.getByRole( 'button', { name: 'Full screen' } );
 		await button.click();
 		await expect.poll( () => page.evaluate( () => document.fullscreenElement?.classList.contains( 'perfpdf' ) ) ).toBe( true );
+		await expect.poll( async () => ( await fit() ).area ).toBeGreaterThan( start.area + 50 );
+		await expect.poll( async () => {
+			const now = await fit();
+			return Math.abs( now.area - now.page - margin );
+		} ).toBeLessThanOrEqual( 2 );
 		const exit = page.getByRole( 'button', { name: 'Exit full screen' } );
 		await expect( exit ).toHaveAttribute( 'aria-pressed', 'true' );
 		await page.evaluate( () => document.exitFullscreen() );
 		await expect.poll( () => page.evaluate( () => document.fullscreenElement === null ) ).toBe( true );
 		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toHaveAttribute( 'aria-pressed', 'false' );
 		await expect( page.getByRole( 'button', { name: 'Full screen' } ) ).toBeFocused();
+		await expect.poll( async () => Math.abs( ( await fit() ).page - start.page ) ).toBeLessThanOrEqual( 2 );
 	} );
 
 	test( '@android fill the window', async ( { page, requestUtils }, info ) => {
@@ -79,12 +95,26 @@ test.describe( 'Full screen and phones', () => {
 		for ( const n of [ 1, 25, 50, 100, 150, 199, 200 ] ) {
 			await field.fill( String( n ) );
 			await field.press( 'Enter' );
-			await page.waitForTimeout( 400 );
+			await expect( field ).toHaveValue( String( n ) );
+			// PDF.js 6.5.438 sets data-loaded once a page is drawn: sample after the target page is.
+			await expect( figure.locator( `.page[data-page-number="${ n }"][data-loaded="true"]` ) ).toBeVisible();
 			const { count, biggest } = await sample();
 			expect( biggest ).toBeLessThanOrEqual( 4194304 );
-			// PDF.js keeps max( 10, 2 x visible + 1 ) pages drawn (SPEC §15.2).
+			// SPEC §15.2 item 2: PDF.js keeps max( 10, 2 x visible + 1 ) pages drawn; at Fit width on
+			// the Android profile fewer than five pages are visible, so the bound is 10.
 			expect( count ).toBeLessThanOrEqual( 10 );
 		}
+		// At Fit width long-200's pages stay under the cap; at 300%, the highest zoom step, they don't.
+		const last = figure.locator( '.page[data-page-number="200"]' );
+		const fitWidth = ( await last.boundingBox() )!.width;
+		const zoomIn = page.getByRole( 'button', { name: 'Zoom in' } );
+		while ( await zoomIn.isEnabled() ) {
+			await zoomIn.click();
+		}
+		await expect.poll( async () => ( await last.boundingBox() )!.width ).toBeGreaterThan( 2 * fitWidth );
+		await expect( figure.locator( '.page[data-page-number="200"][data-loaded="true"] canvas' ).first() ).toBeVisible();
+		const zoomed = await sample();
+		expect( zoomed.biggest ).toBeLessThanOrEqual( 4194304 );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
 	} );
 } );
