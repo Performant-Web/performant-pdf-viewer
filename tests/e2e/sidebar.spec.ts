@@ -121,12 +121,14 @@ test.describe( 'F8 sidebar: pages', () => {
 		await expect( thumbs( page ) ).toHaveCount( 1 );
 	} );
 
-	test( 'contents-12: Contents is present; Chapter 2 shows page 9', async ( { page, requestUtils } ) => {
+	test( 'contents-12: Contents is present; Chapter 2 shows page 9', async ( { page, requestUtils }, testInfo ) => {
 		await open( page, requestUtils, 'sidebar="open"', 1000, 'contents-12.pdf' );
 		await expect( page.locator( '.perfpdf__outline' ) ).toHaveCount( 1 );
 		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 0 );
 		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
 		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 4 );
+		// Evidence for the Playwright report, not a visual comparison: the figure with the Contents list open.
+		await testInfo.attach( 'contents-open', { body: await page.locator( 'figure.perfpdf' ).screenshot(), contentType: 'image/png' } );
 		await page.getByRole( 'button', { name: 'Chapter 2', exact: true } ).click();
 		await expect
 			.poll( async () => {
