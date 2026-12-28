@@ -100,6 +100,7 @@ No. The viewer sets no cookies, uses no browser storage, and keeps no count or l
 * Toolbar with zoom, page number, jump to page, search with a match count, Download, Print and Full screen. The toolbar can sit at the top or bottom, or at both places, or be hidden, and can show always or on hover and focus.
 * Download and Print buttons can be hidden for one viewer or for the whole site.
 * Full screen uses the browser's full screen. Where that isn't available, such as on phones, the viewer fills the window.
+* A start page that isn't the first opens at the top of the viewer on phones as well as on desktop.
 * Sidebar with page thumbnails, loaded when first opened, and the PDF's own contents when the PDF has them.
 * Pop-up mode: a button opens the PDF in a dialog.
 * Password-protected PDFs ask for the password on the page.
