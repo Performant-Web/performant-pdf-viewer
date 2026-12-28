@@ -369,10 +369,25 @@ async function show( figure, data, parts ) {
 		},
 	};
 	// The autofetch is off, so a page's size is known once it is drawn: check each one.
+	// Until the visitor scrolls, drawing pages can grow the document after the first scroll was clamped
+	// to a shorter one, so the start page is set at the top again (SPEC §12, #157).
+	let anchor = null;
+	const release = () => {
+		anchor = null;
+	};
+	for ( const type of [ 'wheel', 'touchstart', 'pointerdown', 'keydown' ] ) {
+		pages.addEventListener( type, release, { passive: true } );
+	}
+	const keepStart = () => {
+		if ( anchor !== null && viewer.currentPageNumber === anchor ) {
+			viewer.currentPageNumber = anchor;
+		}
+	};
 	eventBus.on( 'pagerendered', () => {
 		if ( choice === 'page-width' ) {
 			fitWidest( viewer, pages );
 		}
+		keepStart();
 	} );
 
 	// Fit width until the toolbar lets the visitor choose; a Fit choice is worked out again on a width change.
@@ -384,7 +399,8 @@ async function show( figure, data, parts ) {
 		for ( let i = 0; i < pdf.numPages; i++ ) {
 			l10n.translateOnce( viewer.getPageView( i ).div );
 		}
-		viewer.currentPageNumber = startPage( settings.page, pdf.numPages );
+		anchor = startPage( settings.page, pdf.numPages );
+		viewer.currentPageNumber = anchor;
 	} );
 	// Each time PDF.js draws a page's links, they get their names (#84); a failure leaves them as PDF.js drew them.
 	eventBus.on( 'annotationlayerrendered', ( { source } ) => {
@@ -400,6 +416,7 @@ async function show( figure, data, parts ) {
 			( choice === 'page-width' || choice === 'page-fit' )
 		) {
 			zoom.set( choice );
+			keepStart();
 		}
 	} );
 	// The pages area, not the stage: the bars take part of the stage, and Fit page needs what is left.
@@ -437,6 +454,7 @@ async function show( figure, data, parts ) {
 		}
 	);
 
+	keepStart();
 	figure.setAttribute( 'data-perfpdf-state', 'ready' );
 	figure.setAttribute( 'role', 'region' );
 	figure.setAttribute(

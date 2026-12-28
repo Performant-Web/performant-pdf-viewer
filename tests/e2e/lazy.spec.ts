@@ -134,9 +134,7 @@ test.describe( 'Lazy loading', () => {
 			.toBeLessThanOrEqual( 40.5 );
 	} );
 
-	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils }, info ) => {
-		// On the phone profiles the start page lands below the top (96px iPhone, 211px Android); #157 removes this skip.
-		test.skip( [ 'iphone', 'android' ].includes( info.project.name ), 'Start page offset on the phone profiles, see https://github.com/Performant-Web/performant-pdf-viewer/issues/157' );
+	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils } ) => {
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="5"' ), { waitUntil: 'load' } );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
 		const offset = ( n: number ) =>
@@ -150,7 +148,16 @@ test.describe( 'Lazy loading', () => {
 			}, n );
 		await expect.poll( async () => Math.abs( await offset( 5 ) ) ).toBeLessThan( 10 );
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="40"' ), { waitUntil: 'load' } );
-		await expect.poll( async () => Math.abs( await offset( 12 ) ) ).toBeLessThan( 10 );
+		// Page 12 is the last page. On a phone its pages area is taller than the page and the gap below it,
+		// so it cannot reach the top: then the viewer must be scrolled to the end of the document.
+		const atEnd = () =>
+			page.evaluate( () => {
+				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+				return area.scrollTop >= area.scrollHeight - area.clientHeight - 1;
+			} );
+		await expect
+			.poll( async () => Math.abs( await offset( 12 ) ) < 10 || ( await atEnd() ) )
+			.toBe( true );
 	} );
 
 	test( 'a CJK PDF reaches ready with its cMap from the site', async ( { page, requestUtils } ) => {
