@@ -111,3 +111,4 @@ No. The viewer sets no cookies, uses no browser storage, and keeps no count or l
 * A Performant PDF Viewer section in Tools → Site Health → Info.
 * `wp performant-pdf status` for the command line, as a table or JSON.
 * Nothing is loaded from another site, nothing is stored about visitors, and the plugin sends nothing to us.
+* The download leaves out the developer tools, including the agent folder `.claude`.
