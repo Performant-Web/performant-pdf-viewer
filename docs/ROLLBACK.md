@@ -10,7 +10,7 @@ This page is for site owners and for whoever runs a site's updates. It says how 
 
 Settings are kept when you roll back. Nothing migrates between versions today: the stored schema number (`perfpdf_db_version`) is `1`, and no migration runs. A version with a migration will say so in its readme changelog, and its rollback note will say what to do first.
 
-Going back from v0.2 to v0.1 keeps the four extra viewer settings (toolbar, toolbar visibility, sidebar and display) in `perfpdf_settings`. v0.1 ignores them. See SPEC §14.
+Version 0.1.0 is the first release, so there is no earlier version to go back to yet; the steps above apply to later releases. A later version adds viewer settings (toolbar, toolbar visibility, sidebar and display) to `perfpdf_settings`. Going back to a version that does not know them keeps them stored, and that version ignores them. See SPEC §14.
 
 If the old zip is not available, deactivate the plugin, then delete it. Tick "Keep settings when the plugin is deleted" first if you want your defaults back when you install it again.
 
