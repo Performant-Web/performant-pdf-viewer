@@ -7,6 +7,7 @@
 .wp-env.override.json
 .phpunit.result.cache
 .phpunit.cache
+.claude
 node_modules
 /vendor
 tests
