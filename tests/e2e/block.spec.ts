@@ -2,6 +2,8 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { basename } from 'path';
+import { answer, labPdf } from './utils/pdf-lab';
 
 const PLUGIN = 'performant-pdf-viewer/performant-pdf-viewer';
 const SIZE = 1258291;
@@ -88,5 +90,71 @@ test.describe( 'PDF Viewer block (editor)', () => {
 				await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ id }`, params: { force: true } } );
 			}
 		}
+	} );
+
+	const markup = ( id: number, url: string ) =>
+		`<!-- wp:performant/pdf-viewer {"id":${ id }} --><figure class="wp-block-performant-pdf-viewer"><a href="${ url }">Annual report 2026</a></figure><!-- /wp:performant/pdf-viewer -->`;
+
+	test( 'live preview: the first page shows in the editor canvas, from the site only', async ( { admin, editor, page, requestUtils } ) => {
+		const pdf = await labPdf( requestUtils, 'report.pdf' );
+		const errors: string[] = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+		const hosts = new Set< string >();
+		page.on( 'request', ( request ) => {
+			if ( /^https?:/.test( request.url() ) ) hosts.add( new URL( request.url() ).host );
+		} );
+		await admin.createNewPost( { title: 'Preview test', showWelcomeGuide: false } as never );
+		await editor.setContent( markup( pdf.id, pdf.url ) );
+
+		const figure = editor.canvas.locator( 'figure.perfpdf' );
+		await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'ready', { timeout: 30000 } );
+		await expect( figure.locator( '.page canvas' ).first() ).toBeVisible();
+		// WordPress's own avatar request is not ours; everything else is the site's host.
+		expect( [ ...hosts ].filter( ( host ) => host !== 'secure.gravatar.com' ) ).toEqual( [ new URL( pdf.url ).host ] );
+		expect( errors ).toEqual( [] );
+	} );
+
+	test( 'toolbar and display controls: comment attributes only, and the pop-up note', async ( { admin, editor, page, requestUtils } ) => {
+		const pdf = await labPdf( requestUtils, 'report.pdf' );
+		await admin.createNewPost( { title: 'Controls test', showWelcomeGuide: false } as never );
+		await editor.setContent( markup( pdf.id, pdf.url ) );
+		await editor.canvas.locator( '.wp-block-performant-pdf-viewer' ).click();
+		await editor.openDocumentSettingsSidebar();
+
+		const raw = async () => {
+			await editor.saveDraft();
+			const post = await page.evaluate( () => ( window as never as { wp: { data: { select: ( s: string ) => { getCurrentPostId: () => number } } } } ).wp.data.select( 'core/editor' ).getCurrentPostId() );
+			const saved = await requestUtils.rest( { path: `/wp/v2/posts/${ post }`, params: { context: 'edit' } } );
+			return ( saved as { content: { raw: string } } ).content.raw.replace( /\n/g, '' );
+		};
+		const figure = `<figure class="wp-block-performant-pdf-viewer"><a href="${ pdf.url }">Annual report 2026</a></figure>`;
+
+		await page.getByLabel( 'Toolbar position' ).selectOption( 'bottom' );
+		let content = await raw();
+		expect( content ).toContain( '"toolbar":"bottom"' );
+		expect( content ).toContain( figure );
+
+		await page.getByLabel( 'Toolbar position' ).selectOption( '' );
+		content = await raw();
+		expect( content ).not.toContain( 'toolbar' );
+		expect( content ).toContain( figure );
+
+		await page.getByLabel( 'Display', { exact: true } ).selectOption( 'popup' );
+		await expect( editor.canvas.getByText( 'On the page this opens in a pop-up.' ) ).toBeVisible();
+	} );
+
+	test( 'live preview: a file that fails shows the error text and the editor sentence', async ( { admin, editor, page, requestUtils } ) => {
+		const pdf = await labPdf( requestUtils, 'report.pdf' );
+		const errors: string[] = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+		await answer( page, basename( new URL( pdf.url ).pathname ), 404 );
+		await admin.createNewPost( { title: 'Preview error test', showWelcomeGuide: false } as never );
+		await editor.setContent( markup( pdf.id, pdf.url ) );
+
+		const figure = editor.canvas.locator( 'figure.perfpdf' );
+		await expect( figure ).toHaveAttribute( 'data-perfpdf-state', 'error-load', { timeout: 30000 } );
+		await expect( figure ).toContainText( 'This PDF could not be shown here. Open it with the link below.' );
+		await expect( figure ).toContainText( "Check that the file opens in your browser. A damaged or partly uploaded file can't be shown; upload it again." );
+		expect( errors ).toEqual( [] );
 	} );
 } );
