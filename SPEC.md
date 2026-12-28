@@ -137,7 +137,7 @@ The plugin does the whole job of showing a PDF on a page, and all of it is free:
 - **"Protection":** disabling right-click, copy or download, watermarks, encryption. To show a PDF, the browser must receive the whole file; a viewer can hide buttons but cannot stop a visitor saving what their browser already has (Must never 6).
 - **Flipbook effects, galleries or listings of many documents, and Office files:** each is a different product. This plugin shows one PDF per block.
 - **PDFs that need a password:** shown as the plain link with a message (F4); entering the password in the page is later.
-- **Thumbnails, a table of contents sidebar, toolbar positions, an Elementor widget, a pop-up (lightbox) mode, annotations and form filling:** later, from support requests.
+- **Annotations and form filling:** later, from support requests. (Thumbnails, the contents sidebar, toolbar positions, the Elementor widget, the pop-up mode and passwords were in this list for v0.1; they are v0.2, F7 to F11 below.)
 - **Choosing PDFs by address in the shortcode:** the shortcode takes a Media Library ID only, so every viewer points at a file the site knows.
 
 **v0.2 scope.** Everything below is free, makes no outside connection, adds no dependency and stores nothing new about anyone. v0.1 stays as written above; each line here is marked **v0.2**.
