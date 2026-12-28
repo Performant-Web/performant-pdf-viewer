@@ -46,8 +46,7 @@ test.describe( 'Full screen and phones', () => {
 		await expect.poll( async () => Math.abs( ( await fit() ).page - start.page ) ).toBeLessThanOrEqual( 2 );
 	} );
 
-	test( '@android fill the window', async ( { page, requestUtils }, info ) => {
-		test.skip( info.project.name === 'iphone', 'mobile WebKit has no mouse.wheel; the iPhone fill is not yet covered' );
+	test( '@android fill the window', async ( { page, requestUtils } ) => {
 		const figure = await open( page, requestUtils, 'text-12.pdf' );
 		await page.getByRole( 'button', { name: 'Full screen' } ).click();
 		await expect( figure ).toHaveClass( /perfpdf--fill/ );
@@ -56,7 +55,8 @@ test.describe( 'Full screen and phones', () => {
 		expect( box.width ).toBeGreaterThanOrEqual( view.width - 1 );
 		expect( box.height ).toBeGreaterThanOrEqual( view.height - 100 );
 		const before = await page.evaluate( () => window.scrollY );
-		await page.mouse.wheel( 0, 400 );
+		// Not mouse.wheel: mobile WebKit has none, and a script scroll is stopped the same way when the page is locked.
+		await page.evaluate( () => window.scrollBy( 0, 400 ) );
 		expect( await page.evaluate( () => window.scrollY ) ).toBe( before );
 
 		// Tab from the last control returns to the first.

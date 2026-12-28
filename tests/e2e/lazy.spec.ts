@@ -135,8 +135,8 @@ test.describe( 'Lazy loading', () => {
 	} );
 
 	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils }, info ) => {
-		// Follow-up: on the phone profiles the start page lands below the top (96px iPhone, 211px Android). Not yet explained.
-		test.skip( [ 'iphone', 'android' ].includes( info.project.name ), 'start page offset on the phone profiles needs a look' );
+		// On the phone profiles the start page lands below the top (96px iPhone, 211px Android); #157 removes this skip.
+		test.skip( [ 'iphone', 'android' ].includes( info.project.name ), 'Start page offset on the phone profiles, see https://github.com/Performant-Web/performant-pdf-viewer/issues/157' );
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="5"' ), { waitUntil: 'load' } );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
 		const offset = ( n: number ) =>
