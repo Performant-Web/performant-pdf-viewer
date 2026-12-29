@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
-import { labPdf } from './utils/pdf-lab';
+import { ensureFixture, labPdf } from './utils/pdf-lab';
 
 // QUALITY §9 "accuracy": what the status screen, Site Health and Copy diagnostics say about the
 // Media Library and the active plugins, checked against WP-CLI (the source of truth) on a known state.
@@ -35,18 +35,35 @@ function diagnosticsValue( text: string, key: string ): string {
 
 test.describe( 'Status screen accuracy (QUALITY §9)', () => {
 	test( 'the header, Site Health and Copy diagnostics agree with WP-CLI on a known state', async ( { page, requestUtils } ) => {
-		// Known state: two lab PDFs, one PDF in the trash, one non-PDF attachment, one extra active plugin.
-		await labPdf( requestUtils, 'report.pdf' );
-		await labPdf( requestUtils, 'text-12.pdf' );
-		const trashed = await labPdf( requestUtils, 'text-12.pdf', 'Trashed lab PDF' );
-		const notePath = join( tmpdir(), 'perfpdf-accuracy-note.txt' );
-		writeFileSync( notePath, 'Not a PDF' );
-		const note = await requestUtils.uploadMedia( notePath );
-		testsCli( `wp post update ${ trashed.id } --post_status=trash` );
-		const helloWasActive = testsCli( ACTIVE_PLUGINS_CLI ).split( '\n' ).includes( 'hello' );
-		testsCli( 'wp plugin activate hello' );
+		// This spec owns the trashed PDF and the note: it uploads them fresh and deletes them in `finally`.
+		// They are not cached, so a second run in the same worker starts from a clean upload (labPdf's
+		// cache would hand back the id of the attachment the last run deleted).
+		let trashedId: number | undefined;
+		let noteId: number | undefined;
+		let helloActivatedHere = false;
 
 		try {
+			// Known state: two lab PDFs (cached, never deleted), one PDF in the trash, one non-PDF attachment,
+			// one extra active plugin.
+			await labPdf( requestUtils, 'report.pdf' );
+			await labPdf( requestUtils, 'text-12.pdf' );
+
+			const trashed = await requestUtils.uploadMedia( ensureFixture( 'text-12.pdf' ) );
+			trashedId = trashed.id;
+			await requestUtils.rest( { method: 'POST', path: `/wp/v2/media/${ trashed.id }`, data: { title: 'Trashed lab PDF' } } );
+			testsCli( `wp post update ${ trashed.id } --post_status=trash` );
+
+			const notePath = join( tmpdir(), 'perfpdf-accuracy-note.txt' );
+			writeFileSync( notePath, 'Not a PDF' );
+			const note = await requestUtils.uploadMedia( notePath );
+			noteId = note.id;
+
+			const helloWasActive = testsCli( ACTIVE_PLUGINS_CLI ).split( '\n' ).includes( 'hello' );
+			if ( ! helloWasActive ) {
+				testsCli( 'wp plugin activate hello' );
+				helloActivatedHere = true;
+			}
+
 			const expectedCount = pdfCountFromCli();
 			const expectedPlugins = activePluginsFromCli();
 
@@ -69,11 +86,16 @@ test.describe( 'Status screen accuracy (QUALITY §9)', () => {
 			await expect( row, 'Site Health row for the PDF count' ).toHaveCount( 1 );
 			expect( ( await row.locator( 'td' ).last().innerText() ).trim(), 'Site Health PDF count' ).toBe( String( expectedCount ) );
 		} finally {
-			if ( ! helloWasActive ) {
+			// Each cleanup runs only for what this run created, so a failed setup leaves nothing behind.
+			if ( helloActivatedHere ) {
 				testsCli( 'wp plugin deactivate hello' );
 			}
-			testsCli( `wp post delete ${ trashed.id } --force` );
-			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ note.id }`, params: { force: true } } );
+			if ( trashedId !== undefined ) {
+				testsCli( `wp post delete ${ trashedId } --force` );
+			}
+			if ( noteId !== undefined ) {
+				await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ noteId }`, params: { force: true } } );
+			}
 		}
 	} );
 } );
