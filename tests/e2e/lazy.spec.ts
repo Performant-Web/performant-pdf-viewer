@@ -1,4 +1,4 @@
-import { test, expect } from './utils/test';
+import { test, expect, isPhone } from './utils/test';
 import { block, labPdf, logs } from './utils/pdf-lab';
 
 // F4 steps 1 and 2: nothing of PDF.js or the PDF loads until a viewer is near view.
@@ -134,7 +134,7 @@ test.describe( 'Lazy loading', () => {
 			.toBeLessThanOrEqual( 40.5 );
 	} );
 
-	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils } ) => {
+	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils }, info ) => {
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="5"' ), { waitUntil: 'load' } );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
 		const offset = ( n: number ) =>
@@ -148,15 +148,25 @@ test.describe( 'Lazy loading', () => {
 			}, n );
 		await expect.poll( async () => Math.abs( await offset( 5 ) ) ).toBeLessThan( 10 );
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="40"' ), { waitUntil: 'load' } );
-		// Page 12 is the last page. On a phone its pages area is taller than the page and the gap below it,
-		// so it cannot reach the top: then the viewer must be scrolled to the end of the document.
+		if ( ! isPhone( info.project.name ) ) {
+			await expect.poll( async () => Math.abs( await offset( 12 ) ) ).toBeLessThan( 10 );
+			return;
+		}
+		// Page 12 is the last page (SPEC F3, start page row: "above the page count opens the last page"). On a
+		// phone it either reaches the top, or, when the pages area is shorter than the page, the viewer is scrolled
+		// to the end of the document. Either way the toolbar must show 12 as the current page.
 		const atEnd = () =>
 			page.evaluate( () => {
-				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
-				return area.scrollTop >= area.scrollHeight - area.clientHeight - 1;
+				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement | null;
+				return !! area && area.scrollTop >= area.scrollHeight - area.clientHeight - 1;
+			} );
+		const shownOnPage12 = () =>
+			page.evaluate( () => {
+				const field = document.querySelector( '.perfpdf__page-field' ) as HTMLInputElement | null;
+				return field?.value === '12';
 			} );
 		await expect
-			.poll( async () => Math.abs( await offset( 12 ) ) < 10 || ( await atEnd() ) )
+			.poll( async () => ( ( Math.abs( await offset( 12 ) ) < 10 ) || ( await atEnd() ) ) && ( await shownOnPage12() ) )
 			.toBe( true );
 	} );
 

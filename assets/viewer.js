@@ -378,8 +378,22 @@ async function show( figure, data, parts ) {
 	for ( const type of [ 'wheel', 'touchstart', 'pointerdown', 'keydown' ] ) {
 		pages.addEventListener( type, release, { passive: true } );
 	}
+	// Setting the page again scrolls to it, so do it only when the start page has moved off the top.
+	const startMoved = () => {
+		const area = pages.getBoundingClientRect();
+		const top = viewer
+			.getPageView( anchor - 1 )
+			.div.getBoundingClientRect().top;
+		const atEnd =
+			pages.scrollTop >= pages.scrollHeight - pages.clientHeight - 1;
+		return ! atEnd && Math.abs( top - area.top ) > 1;
+	};
 	const keepStart = () => {
-		if ( anchor !== null && viewer.currentPageNumber === anchor ) {
+		if (
+			anchor !== null &&
+			viewer.currentPageNumber === anchor &&
+			startMoved()
+		) {
 			viewer.currentPageNumber = anchor;
 		}
 	};
