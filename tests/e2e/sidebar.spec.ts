@@ -1,8 +1,9 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 import { labPdf, block } from './utils/pdf-lab';
+import { testsCli } from './utils/debug-log';
 
-// F8 Page thumbnails (the Pages list). The phone case is a 412 px viewport; the Arabic-site case is in the RTL project run.
+// F8 Page thumbnails (the Pages list). The phone case is a 412 px viewport; the Arabic-site case is the right-to-left describe below.
 async function open( page: Page, requestUtils: any, attributes: string, width = 1000, fixture = 'text-12.pdf' ) {
 	const pdf = await labPdf( requestUtils, fixture );
 	const post = await requestUtils.rest( {
@@ -151,5 +152,24 @@ test.describe( 'F8 sidebar: pages', () => {
 		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
 		await expect( page.locator( '.perfpdf__outline-entry' ) ).toHaveCount( 2000 );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+	} );
+} );
+
+test.describe( 'F8 sidebar: right to left', () => {
+	test.beforeEach( ( {}, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+	} );
+	test.afterAll( () => testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' ) );
+
+	test( 'the panel is on the right and the Sidebar button is mirrored with the toolbar', async ( { page, requestUtils } ) => {
+		testsCli( 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-pdf-viewer/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfpdf-rtl.php' );
+		await open( page, requestUtils, 'sidebar="open"' );
+		const panel = ( await page.locator( '.perfpdf__sidebar' ).boundingBox() )!;
+		const figure = ( await page.locator( 'figure.perfpdf' ).boundingBox() )!;
+		const pages = ( await page.locator( '.perfpdf__pages' ).boundingBox() )!;
+		expect( Math.abs( panel.x + panel.width - ( figure.x + figure.width ) ) ).toBeLessThanOrEqual( 2 );
+		expect( pages.x + pages.width ).toBeLessThanOrEqual( panel.x + 2 );
+		const first = ( await page.getByRole( 'button', { name: 'Previous page' } ).boundingBox() )!;
+		expect( ( await sidebarButton( page ).boundingBox() )!.x ).toBeGreaterThan( first.x );
 	} );
 } );
