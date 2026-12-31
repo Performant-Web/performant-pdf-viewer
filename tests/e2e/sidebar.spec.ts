@@ -159,7 +159,11 @@ test.describe( 'F8 sidebar: right to left', () => {
 	test.beforeEach( ( {}, info ) => {
 		test.skip( info.project.name !== 'chrome' );
 	} );
-	test.afterAll( () => testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' ) );
+	// A leftover perfpdf-rtl.php would make every later spec right to left, so the cleanup is checked here, not assumed.
+	test.afterAll( () => {
+		testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' );
+		testsCli( 'test ! -e wp-content/mu-plugins/perfpdf-rtl.php' );
+	} );
 
 	test( 'the panel is on the right and the Sidebar button is mirrored with the toolbar', async ( { page, requestUtils } ) => {
 		testsCli( 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-pdf-viewer/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfpdf-rtl.php' );
@@ -171,5 +175,7 @@ test.describe( 'F8 sidebar: right to left', () => {
 		expect( pages.x + pages.width ).toBeLessThanOrEqual( panel.x + 2 );
 		const first = ( await page.getByRole( 'button', { name: 'Previous page' } ).boundingBox() )!;
 		expect( ( await sidebarButton( page ).boundingBox() )!.x ).toBeGreaterThan( first.x );
+		// SPEC F8: the Sidebar button is the first control of the first bar, so it is first in DOM order too.
+		await expect( page.locator( '.perfpdf__toolbar' ).first().locator( 'button' ).first() ).toHaveClass( /perfpdf__button--sidebar/ );
 	} );
 } );
