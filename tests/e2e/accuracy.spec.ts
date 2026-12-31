@@ -16,6 +16,11 @@ const SITE_HEALTH = '/wp-admin/site-health.php?tab=debug';
 const PDF_COUNT_CLI = 'wp post list --post_type=attachment --post_mime_type=application/pdf --post_status=inherit --format=count';
 const ACTIVE_PLUGINS_CLI = 'wp plugin list --status=active --field=name';
 const ATTACHMENT_TITLES_CLI = 'wp post list --post_type=attachment --post_status=any --fields=post_title --format=csv';
+// `any` leaves out statuses registered with exclude_from_search, and `trash` is one of them, so the trash needs its own listing.
+const TRASHED_TITLES_CLI = 'wp post list --post_type=attachment --post_status=trash --fields=post_title --format=csv';
+
+/** One title per line. WP-CLI's CSV quotes titles that contain spaces, so the quotes come off before any comparison. */
+const titleLines = ( csv: string ): string[] => csv.split( '\n' ).map( ( line ) => line.replace( /^"(.*)"$/, '$1' ) );
 
 /** The count the screens should show: WP-CLI's PDFs that are not in the trash. */
 const pdfCountFromCli = (): number => Number( testsCli( PDF_COUNT_CLI ).trim() );
@@ -106,7 +111,7 @@ async function checkAccuracy( page: Page, requestUtils: RequestUtils ): Promise<
 	}
 
 	// Nothing this run created is left: the trashed PDF, the note, and `hello` if this run turned it on.
-	const titles = testsCli( ATTACHMENT_TITLES_CLI ).split( '\n' );
+	const titles = [ ...titleLines( testsCli( ATTACHMENT_TITLES_CLI ) ), ...titleLines( testsCli( TRASHED_TITLES_CLI ) ) ];
 	expect( titles, 'no trashed lab PDF is left behind' ).not.toContain( 'Trashed lab PDF' );
 	expect( titles.some( ( t ) => t.startsWith( 'perfpdf-accuracy-note' ) ), 'no accuracy note is left behind' ).toBe( false );
 	expect( testsCli( ACTIVE_PLUGINS_CLI ).split( '\n' ).includes( 'hello' ), 'hello is active only if it was before the run' ).toBe( helloWasActiveBefore );
