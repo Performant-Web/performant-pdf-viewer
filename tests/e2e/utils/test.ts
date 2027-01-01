@@ -5,7 +5,8 @@ import { noFullscreen } from './pdf-lab';
  * The shared test. On the phone profiles the lab switches Full screen off for every test,
  * as Safari on an iPhone does, and the Android profile did before (SPEC §12).
  */
-const isPhone = ( projectName: string ): boolean => projectName === 'iphone' || projectName === 'android';
+/** The phone profiles (SPEC §11): iPhone (WebKit) and Android (Chromium, Pixel). */
+export const isPhone = ( projectName: string ): boolean => projectName === 'iphone' || projectName === 'android';
 
 export const test = base.extend< { iphoneLab: void } >( {
 	iphoneLab: [
@@ -20,7 +21,3 @@ export const test = base.extend< { iphoneLab: void } >( {
 } );
 
 export { expect };
-
-
-/** The phone profiles (SPEC §11): iPhone (WebKit) and Android (Chromium, Pixel). */
-export { isPhone };

@@ -1,8 +1,9 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 import { labPdf, block } from './utils/pdf-lab';
+import { testsCli } from './utils/debug-log';
 
-// F8 Page thumbnails (the Pages list). The phone case is a 412 px viewport; the Arabic-site case is in the RTL project run.
+// F8 Page thumbnails (the Pages list). The phone case is a 412 px viewport; the Arabic-site case is the right-to-left describe below.
 async function open( page: Page, requestUtils: any, attributes: string, width = 1000, fixture = 'text-12.pdf' ) {
 	const pdf = await labPdf( requestUtils, fixture );
 	const post = await requestUtils.rest( {
@@ -121,12 +122,14 @@ test.describe( 'F8 sidebar: pages', () => {
 		await expect( thumbs( page ) ).toHaveCount( 1 );
 	} );
 
-	test( 'contents-12: Contents is present; Chapter 2 shows page 9', async ( { page, requestUtils } ) => {
+	test( 'contents-12: Contents is present; Chapter 2 shows page 9', async ( { page, requestUtils }, testInfo ) => {
 		await open( page, requestUtils, 'sidebar="open"', 1000, 'contents-12.pdf' );
 		await expect( page.locator( '.perfpdf__outline' ) ).toHaveCount( 1 );
 		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 0 );
 		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
 		await expect( page.locator( '.perfpdf__outline li' ) ).toHaveCount( 4 );
+		// Evidence for the Playwright report, not a visual comparison: the figure with the Contents list open.
+		await testInfo.attach( 'contents-open', { body: await page.locator( 'figure.perfpdf' ).screenshot(), contentType: 'image/png' } );
 		await page.getByRole( 'button', { name: 'Chapter 2', exact: true } ).click();
 		await expect
 			.poll( async () => {
@@ -149,5 +152,30 @@ test.describe( 'F8 sidebar: pages', () => {
 		await page.getByRole( 'button', { name: 'Contents', exact: true } ).click();
 		await expect( page.locator( '.perfpdf__outline-entry' ) ).toHaveCount( 2000 );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+	} );
+} );
+
+test.describe( 'F8 sidebar: right to left', () => {
+	test.beforeEach( ( {}, info ) => {
+		test.skip( info.project.name !== 'chrome' );
+	} );
+	// A leftover perfpdf-rtl.php would make every later spec right to left, so the cleanup is checked here, not assumed.
+	test.afterAll( () => {
+		testsCli( 'rm -f wp-content/mu-plugins/perfpdf-rtl.php' );
+		testsCli( 'test ! -e wp-content/mu-plugins/perfpdf-rtl.php' );
+	} );
+
+	test( 'the panel is on the right and the Sidebar button is mirrored with the toolbar', async ( { page, requestUtils } ) => {
+		testsCli( 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-pdf-viewer/tests/e2e/fixtures/rtl.php wp-content/mu-plugins/perfpdf-rtl.php' );
+		await open( page, requestUtils, 'sidebar="open"' );
+		const panel = ( await page.locator( '.perfpdf__sidebar' ).boundingBox() )!;
+		const figure = ( await page.locator( 'figure.perfpdf' ).boundingBox() )!;
+		const pages = ( await page.locator( '.perfpdf__pages' ).boundingBox() )!;
+		expect( Math.abs( panel.x + panel.width - ( figure.x + figure.width ) ) ).toBeLessThanOrEqual( 2 );
+		expect( pages.x + pages.width ).toBeLessThanOrEqual( panel.x + 2 );
+		const first = ( await page.getByRole( 'button', { name: 'Previous page' } ).boundingBox() )!;
+		expect( ( await sidebarButton( page ).boundingBox() )!.x ).toBeGreaterThan( first.x );
+		// SPEC F8: the Sidebar button is the first control of the first bar, so it is first in DOM order too.
+		await expect( page.locator( '.perfpdf__toolbar' ).first().locator( 'button' ).first() ).toHaveClass( /perfpdf__button--sidebar/ );
 	} );
 } );

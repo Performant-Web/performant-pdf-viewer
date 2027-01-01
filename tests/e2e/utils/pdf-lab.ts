@@ -16,7 +16,7 @@ export type LabPdf = { id: number; url: string; title: string };
 const uploaded = new Map< string, Promise< LabPdf > >();
 
 /** Run the generator once per run if out/ lacks the file. */
-function ensureFixture( name: string ): string {
+export function ensureFixture( name: string ): string {
 	const file = join( OUT, name );
 	if ( ! existsSync( file ) ) {
 		execFileSync( process.execPath, [ join( FIXTURES, 'make.mjs' ), '--out', OUT, ...( name === 'big-100.pdf' ? [ '--big' ] : [] ) ], { stdio: 'ignore' } );

@@ -34,6 +34,7 @@ ROOT="${DEV_ROOT:-$TOOLS}"
 ROOT="$(cd "$ROOT" && pwd)"
 cd "$ROOT"
 
+CONFLICT_SET="classic-editor elementor wordpress-seo litespeed-cache"
 KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE MULTISITE QUERY_MONITOR"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"
 REPO=Performant-Web/performant-pdf-viewer
@@ -270,6 +271,13 @@ install_site() {
 	if [ "$WOOCOMMERCE" = on ]; then
 		wpcli plugin install woocommerce --activate "${network[@]}" >/dev/null || die "couldn't install WooCommerce (it needs downloads.wordpress.org)"
 	fi
+	# The factory conflict set (QUALITY §6, SPEC §11), installed but not
+	# activated: tests/e2e/alongside.spec.ts and elementor.spec.ts activate
+	# what they need. Same list as performant-broken-link-checker's bin/dev.
+	local slug
+	for slug in $CONFLICT_SET; do
+		wpcli plugin is-installed "$slug" >/dev/null 2>&1 || wpcli plugin install "$slug" "${network[@]}" >/dev/null 2>&1 || echo "bin/dev: couldn't install $slug (it needs downloads.wordpress.org); its spec will fail" >&2
+	done
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
 		wpcli plugin activate action-scheduler "${network[@]}" >/dev/null
 	fi

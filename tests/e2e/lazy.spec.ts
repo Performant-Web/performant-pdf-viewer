@@ -1,4 +1,4 @@
-import { test, expect } from './utils/test';
+import { test, expect, isPhone } from './utils/test';
 import { block, labPdf, logs } from './utils/pdf-lab';
 
 // F4 steps 1 and 2: nothing of PDF.js or the PDF loads until a viewer is near view.
@@ -135,8 +135,6 @@ test.describe( 'Lazy loading', () => {
 	} );
 
 	test( 'the start page opens at the top, and is kept inside the document', async ( { page, requestUtils }, info ) => {
-		// Follow-up: on the phone profiles the start page lands below the top (96px iPhone, 211px Android). Not yet explained.
-		test.skip( [ 'iphone', 'android' ].includes( info.project.name ), 'start page offset on the phone profiles needs a look' );
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="5"' ), { waitUntil: 'load' } );
 		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
 		const offset = ( n: number ) =>
@@ -150,7 +148,83 @@ test.describe( 'Lazy loading', () => {
 			}, n );
 		await expect.poll( async () => Math.abs( await offset( 5 ) ) ).toBeLessThan( 10 );
 		await page.goto( await pageWith( requestUtils, '', '', 'text-12.pdf', ' page="40"' ), { waitUntil: 'load' } );
-		await expect.poll( async () => Math.abs( await offset( 12 ) ) ).toBeLessThan( 10 );
+		if ( ! isPhone( info.project.name ) ) {
+			await expect.poll( async () => Math.abs( await offset( 12 ) ) ).toBeLessThan( 10 );
+			return;
+		}
+		// Page 12 is the last page (SPEC F3, start page row: "above the page count opens the last page"). On a
+		// phone it either reaches the top, or, when the pages area is shorter than the page, the viewer is scrolled
+		// to the end of the document. Either way the toolbar must show 12 as the current page.
+		const atEnd = () =>
+			page.evaluate( () => {
+				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement | null;
+				return !! area && area.scrollTop >= area.scrollHeight - area.clientHeight - 1;
+			} );
+		const shownOnPage12 = () =>
+			page.evaluate( () => {
+				const field = document.querySelector( '.perfpdf__page-field' ) as HTMLInputElement | null;
+				return field?.value === '12';
+			} );
+		// The measurement is kept on the test's annotations when the poll fails, so the report shows the three numbers.
+		let measured = 'not measured';
+		try {
+			await expect
+				.poll( async () => {
+					const m = await page.evaluate( () => {
+						const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement | null;
+						const el = area?.querySelector( '.page[data-page-number="12"]' ) as HTMLElement | null;
+						if ( ! area || ! el ) {
+							return { offset: 9999, scrollTop: 0, room: 0 };
+						}
+						const top = el.getBoundingClientRect().top - area.getBoundingClientRect().top;
+						return { offset: top, scrollTop: area.scrollTop, room: area.scrollHeight - area.clientHeight };
+					} );
+					measured = `page 12 offset ${ m.offset } / scrollTop ${ m.scrollTop } / scrollHeight − clientHeight ${ m.room }`;
+					return ( ( Math.abs( await offset( 12 ) ) < 10 ) || ( await atEnd() ) ) && ( await shownOnPage12() );
+				} )
+				.toBe( true );
+		} catch ( error ) {
+			info.annotations.push( { type: 'measurement', description: measured } );
+			throw error;
+		}
+	} );
+
+	test( 'once the start page is at the top, drawing more pages does not scroll the pages area', async ( { page, requestUtils } ) => {
+		await page.goto( await pageWith( requestUtils, '', '', 'long-200.pdf', ' page="12"' ), { waitUntil: 'load' } );
+		await expect( page.locator( 'figure.perfpdf' ) ).toHaveAttribute( 'data-perfpdf-state', 'ready' );
+		const offset12 = () =>
+			page.evaluate( () => {
+				const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+				const el = area.querySelector( '.page[data-page-number="12"]' ) as HTMLElement;
+				return Math.abs( el.getBoundingClientRect().top - area.getBoundingClientRect().top );
+			} );
+		await expect.poll( offset12 ).toBeLessThan( 10 );
+
+		// No input from here on: any scroll is the viewer's own doing. The viewer draws only the pages in view
+		// (3 canvases at the top of long-200.pdf, not 10 more), so the wait is for the drawing to settle:
+		// the canvas count is the same over two frames, and at least one page is drawn.
+		const canvases = () => page.evaluate( () => document.querySelectorAll( '.perfpdf__pages .page canvas' ).length );
+		await page.evaluate( () => {
+			const area = document.querySelector( '.perfpdf__pages' ) as HTMLElement;
+			( window as any ).__perfpdfScrolls = 0;
+			area.addEventListener( 'scroll', () => ( ( window as any ).__perfpdfScrolls += 1 ), { passive: true } );
+		} );
+		await expect.poll( canvases ).toBeGreaterThan( 0 );
+		await expect
+			.poll( () =>
+				page.evaluate(
+					() =>
+						new Promise< boolean >( ( resolve ) => {
+							const count = () => document.querySelectorAll( '.perfpdf__pages .page canvas' ).length;
+							const before = count();
+							requestAnimationFrame( () => requestAnimationFrame( () => resolve( before === count() ) ) );
+						} )
+				)
+			)
+			.toBe( true );
+
+		expect( await page.evaluate( () => ( window as any ).__perfpdfScrolls ) ).toBe( 0 );
+		expect( await offset12() ).toBeLessThan( 10 );
 	} );
 
 	test( 'a CJK PDF reaches ready with its cMap from the site', async ( { page, requestUtils } ) => {
