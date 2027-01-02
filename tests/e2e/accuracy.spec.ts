@@ -14,7 +14,11 @@ import { ensureFixture, labPdf } from './utils/pdf-lab';
 const SCREEN = '/wp-admin/options-general.php?page=performant-pdf-viewer';
 const SITE_HEALTH = '/wp-admin/site-health.php?tab=debug';
 const PDF_COUNT_CLI = 'wp post list --post_type=attachment --post_mime_type=application/pdf --post_status=inherit --format=count';
-const ACTIVE_PLUGINS_CLI = 'wp plugin list --status=active --field=name';
+// --skip-update-check: the spec needs names, titles and versions, not the update information WP-CLI would fetch.
+const ACTIVE_PLUGINS_CLI = 'wp plugin list --status=active --field=name --skip-update-check';
+// One call for every active plugin's title and version. A `wp plugin get` per field took about 2 s each on
+// the dev stack, about 20 s of the test's 100 s timeout, and the whole test ran out of it in the nightly (#171).
+const ACTIVE_PLUGIN_DETAILS_CLI = 'wp plugin list --status=active --fields=title,version --format=json --skip-update-check';
 const ATTACHMENT_TITLES_CLI = 'wp post list --post_type=attachment --post_status=any --fields=post_title --format=csv';
 // `any` leaves out statuses registered with exclude_from_search, and `trash` is one of them, so the trash needs its own listing.
 const TRASHED_TITLES_CLI = 'wp post list --post_type=attachment --post_status=trash --fields=post_title --format=csv';
@@ -27,12 +31,8 @@ const pdfCountFromCli = (): number => Number( testsCli( PDF_COUNT_CLI ).trim() )
 
 /** Active plugins as "Name version" strings, sorted, the way Copy diagnostics lists them. */
 function activePluginsFromCli(): string[] {
-	return testsCli( ACTIVE_PLUGINS_CLI )
-		.split( '\n' )
-		.map( ( slug ) => slug.trim() )
-		.filter( Boolean )
-		.map( ( slug ) => `${ testsCli( `wp plugin get ${ slug } --field=title` ).trim() } ${ testsCli( `wp plugin get ${ slug } --field=version` ).trim() }` )
-		.sort();
+	const plugins = JSON.parse( testsCli( ACTIVE_PLUGIN_DETAILS_CLI ) ) as Array< { title: string; version: string } >;
+	return plugins.map( ( { title, version } ) => `${ title } ${ version }` ).sort();
 }
 
 /** One "key: value" line of the Copy diagnostics text. */
