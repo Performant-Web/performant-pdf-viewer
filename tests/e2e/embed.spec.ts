@@ -30,9 +30,15 @@ test.describe( 'SPEC F2 builders', () => {
 			path: '/wp/v2/posts',
 			data: { status: 'publish', title: 'Classic', content: `[performant_pdf_viewer id="${ pdf.id }"]` },
 		} );
-		await admin.visitAdminPage( 'post.php', `post=${ post.id }&action=edit` );
-		await expect( page.locator( '#content' ) ).toBeAttached();
-		await expectReady( page, post.link );
+		// A published post shows on the home page, where org/frontend-zero.spec.ts counts queries on
+		// pages with no PDF, so the post goes when the test ends.
+		try {
+			await admin.visitAdminPage( 'post.php', `post=${ post.id }&action=edit` );
+			await expect( page.locator( '#content' ) ).toBeAttached();
+			await expectReady( page, post.link );
+		} finally {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ post.id }`, params: { force: true } } );
+		}
 	} );
 
 	test( 'chrome: the shortcode reaches ready in Elementor\'s Shortcode widget', async ( { page, requestUtils }, info ) => {
