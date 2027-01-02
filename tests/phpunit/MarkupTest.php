@@ -93,8 +93,7 @@ class MarkupTest extends WP_UnitTestCase {
 			json_decode( html_entity_decode( $m[1] ), true )
 		);
 		$this->assertTrue( wp_style_is( 'perfpdf-viewer', 'enqueued' ) );
-		$queue = new \ReflectionProperty( wp_script_modules(), 'queue' );
-		$queue->setAccessible( true );
+		$queue = perfpdf_accessible( new \ReflectionProperty( wp_script_modules(), 'queue' ) );
 		$this->assertContains( 'perfpdf-loader', $queue->getValue( wp_script_modules() ) );
 	}
 
