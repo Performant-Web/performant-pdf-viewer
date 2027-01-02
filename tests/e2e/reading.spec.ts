@@ -241,7 +241,7 @@ test.describe( 'Links, Download and Print', () => {
 
 	test( 'Print with a built-in viewer uses a hidden frame', async ( { page, requestUtils, browserName } ) => {
 		// WebKit swaps the frame's window when it loads, so the stub on the first window never sees the print.
-		test.skip( browserName === 'webkit', "Playwright's WebKit can't intercept window.print(); Chrome and Firefox cover Print , see https://github.com/Performant-Web/performant-pdf-viewer/issues/137" );
+		test.skip( browserName === 'webkit', "Playwright's WebKit can't intercept window.print(); Chrome and Firefox cover Print, see https://github.com/Performant-Web/performant-pdf-viewer/issues/137" );
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await pdfViewerEnabled( page, true );
 		await stubPrint( page );
@@ -252,7 +252,7 @@ test.describe( 'Links, Download and Print', () => {
 	} );
 
 	test( 'Print without a built-in viewer opens a new page', async ( { page, requestUtils, browserName } ) => {
-		test.skip( browserName === 'webkit', "Playwright's WebKit can't intercept window.print(); Chrome and Firefox cover Print , see https://github.com/Performant-Web/performant-pdf-viewer/issues/137" );
+		test.skip( browserName === 'webkit', "Playwright's WebKit can't intercept window.print(); Chrome and Firefox cover Print, see https://github.com/Performant-Web/performant-pdf-viewer/issues/137" );
 		const pdf = await labPdf( requestUtils, 'text-12.pdf' );
 		await pdfViewerEnabled( page, false );
 		await ready( page, await link( requestUtils ) );
