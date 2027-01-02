@@ -52,9 +52,15 @@ test.describe( 'SPEC §11 compatibility', () => {
 		test.skip( ! installed( 'litespeed-cache' ), 'LiteSpeed Cache is not in this stack: checked by hand at the release gate (issue #52)' );
 		wpCli( 'plugin activate litespeed-cache' );
 		wpCli( 'option update litespeed.conf.optm-js_defer 2' );
-		await page.goto( await show( requestUtils, ( await labPdf( requestUtils, 'report.pdf' ) ).id ), { waitUntil: 'domcontentloaded' } );
+		const url = await show( requestUtils, ( await labPdf( requestUtils, 'report.pdf' ) ).id );
+		await page.goto( url, { waitUntil: 'domcontentloaded' } );
 		await expect( page.locator( '.perfpdf__link a' ) ).toBeVisible();
-		await page.mouse.click( 5, 5 );
+		// The first click lands on the empty end of the link's own line: not a link, so the page stays.
+		// (5, 5) was the admin bar's WordPress logo for the logged-in test user, which left the page.
+		const line = page.locator( '.perfpdf__link' );
+		const box = await line.boundingBox();
+		await line.click( { position: { x: ( box?.width ?? 2 ) - 2, y: ( box?.height ?? 2 ) / 2 } } );
+		await expect( page ).toHaveURL( url );
 		await page.locator( 'figure.perfpdf' ).scrollIntoViewIfNeeded();
 		await expect( page.locator( 'figure.perfpdf[data-perfpdf-state="ready"]' ) ).toBeVisible( { timeout: 30_000 } );
 	} );
