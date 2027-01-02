@@ -15,7 +15,7 @@ const present = ( type: { executablePath: () => string } ): boolean => {
 
 test.describe( 'Browsers in the image', () => {
 	test( 'Firefox and WebKit are installed', async ( {}, info ) => {
-		test.skip( info.project.name !== 'chrome', 'One check is enough' );
+		test.skip( info.project.name !== 'chrome', 'The browsers are checked once, on chrome (#137)' );
 		test.skip( process.env.PERFPDF_FULL !== '1', 'Enforced in bin/check --full (the nightly); the PR gate runs without the browsers (#137)' );
 		// Lead decision on #171 (row 126): the dev image gets Firefox and WebKit only after the first
 		// release, so a missing browser is a visible SKIP, not a failure; the release gate opens a PDF in
